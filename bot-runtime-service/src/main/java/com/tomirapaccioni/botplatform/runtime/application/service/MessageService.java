@@ -1,0 +1,15 @@
+package com.tomirapaccioni.botplatform.runtime.application.service;
+
+import com.tomirapaccioni.botplatform.runtime.domain.conversation.ConversationContext;
+import com.tomirapaccioni.botplatform.runtime.domain.conversation.Message;
+
+import java.util.List;
+import java.util.Optional;
+
+public interface MessageService {
+    ConversationContext getOrCreateContext(String sessionId, String botId, String userId);
+    void addMessage(ConversationContext context, Message message);
+    Optional<ConversationContext> getContextBySessionId(String sessionId);
+    void updateContext(ConversationContext context);
+    List<Message> getLastMessages(ConversationContext context, int count);
+}

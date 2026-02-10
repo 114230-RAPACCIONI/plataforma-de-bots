@@ -1,0 +1,218 @@
+package com.tomirapaccioni.botplatform.subscription.application.service;
+
+import com.tomirapaccioni.botplatform.subscription.domain.Subscription;
+import com.tomirapaccioni.botplatform.subscription.domain.SubscriptionPlan;
+import com.tomirapaccioni.botplatform.subscription.domain.SubscriptionStatus;
+import com.tomirapaccioni.botplatform.subscription.domain.Usage;
+import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.IdentityClient;
+import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.NotificationClient;
+import com.tomirapaccioni.botplatform.subscription.infrastructure.persistence.SubscriptionRepository;
+import com.tomirapaccioni.botplatform.subscription.infrastructure.persistence.UsageRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.util.List;
+import java.util.Optional;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class SubscriptionApplicationService {
+
+    private final SubscriptionRepository subscriptionRepository;
+    private final UsageRepository usageRepository;
+    private final IdentityClient identityClient;
+    private final NotificationClient notificationClient;
+
+    @Transactional
+    public Subscription createInitialSubscription(Long userId) {
+        if (subscriptionRepository.findByUserId(userId).isPresent()) {
+            return subscriptionRepository.findByUserId(userId).get();
+        }
+        LocalDateTime now = LocalDateTime.now();
+        Subscription sub = Subscription.builder()
+                .userId(userId)
+                .plan(SubscriptionPlan.FREE)
+                .status(SubscriptionStatus.TRIAL)
+                .startDate(now)
+                .endDate(now.plusDays(14))
+                .nextBillingDate(now.plusDays(14))
+                .build();
+        return subscriptionRepository.save(sub);
+    }
+
+    public Optional<Subscription> getActiveSubscription(Long userId) {
+        Optional<Subscription> opt = subscriptionRepository.findByUserId(userId);
+        if (opt.isEmpty()) return Optional.empty();
+        Subscription sub = opt.get();
+        if (sub.isExpired()) return Optional.empty();
+        return Optional.of(sub);
+    }
+
+    public List<Subscription> getUserSubscriptions(Long userId) {
+        return subscriptionRepository.findAllByUserId(userId);
+    }
+
+    @Transactional
+    public Subscription subscribeToPlan(Long userId, SubscriptionPlan plan) {
+        Optional<Subscription> existingOpt = subscriptionRepository.findByUserId(userId);
+        LocalDateTime now = LocalDateTime.now();
+        if (existingOpt.isPresent()) {
+            Subscription existing = existingOpt.get();
+            existing.setPlan(plan);
+            existing.setStatus(SubscriptionStatus.ACTIVE);
+            existing.setStartDate(now);
+            existing.setNextBillingDate(now.plusMonths(1));
+            existing.setEndDate(null);
+            return subscriptionRepository.save(existing);
+        }
+        Subscription sub = Subscription.builder()
+                .userId(userId)
+                .plan(plan)
+                .status(SubscriptionStatus.ACTIVE)
+                .startDate(now)
+                .nextBillingDate(now.plusMonths(1))
+                .build();
+        return subscriptionRepository.save(sub);
+    }
+
+    @Transactional
+    public Subscription changePlan(Long userId, SubscriptionPlan newPlan) {
+        Subscription sub = subscriptionRepository.findByUserId(userId)
+                .orElseThrow(() -> new IllegalArgumentException("El usuario no tiene una suscripción activa"));
+        if (!sub.isActive()) throw new IllegalStateException("La suscripción no está activa");
+        sub.setPlan(newPlan);
+        return subscriptionRepository.save(sub);
+    }
+
+    @Transactional
+    public Subscription cancelSubscription(Long userId) {
+        Subscription sub = subscriptionRepository.findByUserId(userId)
+                .orElseThrow(() -> new IllegalArgumentException("El usuario no tiene una suscripción activa"));
+        sub.setStatus(SubscriptionStatus.CANCELLED);
+        return subscriptionRepository.save(sub);
+    }
+
+    public int getBotLimit(SubscriptionPlan plan) {
+        return plan.getBotLimit();
+    }
+
+    public int getMessageLimit(SubscriptionPlan plan) {
+        return plan.getMessageLimit();
+    }
+
+    public boolean canCreateBot(Long userId, int currentBotCount) {
+        Optional<Subscription> opt = getActiveSubscription(userId);
+        if (opt.isEmpty()) return false;
+        int limit = getBotLimit(opt.get().getPlan());
+        if (limit == -1) return true;
+        return currentBotCount < limit;
+    }
+
+    public boolean canProcessMessage(Long userId) {
+        Optional<Subscription> opt = getActiveSubscription(userId);
+        if (opt.isEmpty()) return false;
+        int limit = getMessageLimit(opt.get().getPlan());
+        if (limit == -1) return true;
+        return getCurrentMessageCount(userId) < limit;
+    }
+
+    public int getCurrentMessageCount(Long userId) {
+        YearMonth current = YearMonth.now();
+        Integer count = usageRepository.getMessageCountForPeriod(userId, current.getYear(), current.getMonthValue());
+        return count != null ? count : 0;
+    }
+
+    public double getUsagePercentage(Long userId) {
+        Optional<Subscription> opt = getActiveSubscription(userId);
+        if (opt.isEmpty()) return 0.0;
+        int limit = getMessageLimit(opt.get().getPlan());
+        if (limit == -1) return -1.0;
+        int current = getCurrentMessageCount(userId);
+        return (current * 100.0) / limit;
+    }
+
+    @Transactional
+    public Usage recordMessage(Long userId) {
+        YearMonth current = YearMonth.now();
+        Usage usage = usageRepository.findByUserIdAndPeriod(userId, current.getYear(), current.getMonthValue())
+                .orElseGet(() -> {
+                    Usage u = Usage.builder()
+                            .userId(userId)
+                            .periodYear(current.getYear())
+                            .periodMonth(current.getMonthValue())
+                            .messageCount(0)
+                            .build();
+                    return usageRepository.save(u);
+                });
+        usage.incrementMessageCount();
+        usage = usageRepository.save(usage);
+        checkAndNotifyLimits(userId, usage.getMessageCount());
+        return usage;
+    }
+
+    @Transactional
+    public Subscription activateSubscriptionAfterPayment(Long userId, SubscriptionPlan plan, String externalPaymentId) {
+        Optional<Subscription> existingOpt = subscriptionRepository.findByUserId(userId);
+        LocalDateTime now = LocalDateTime.now();
+        Subscription sub;
+        if (existingOpt.isPresent()) {
+            sub = existingOpt.get();
+            sub.setPlan(plan);
+            sub.setStatus(SubscriptionStatus.ACTIVE);
+            sub.setStartDate(now);
+            sub.setNextBillingDate(now.plusMonths(1));
+            sub.setEndDate(null);
+            sub.setExternalSubscriptionId(externalPaymentId);
+        } else {
+            sub = Subscription.builder()
+                    .userId(userId)
+                    .plan(plan)
+                    .status(SubscriptionStatus.ACTIVE)
+                    .startDate(now)
+                    .nextBillingDate(now.plusMonths(1))
+                    .externalSubscriptionId(externalPaymentId)
+                    .build();
+        }
+        sub = subscriptionRepository.save(sub);
+        IdentityClient.UserInfo user = identityClient.getUserById(userId);
+        if (user != null && user.email != null) {
+            notificationClient.sendSubscriptionActivated(user.email, user.name, plan.name());
+        }
+        return sub;
+    }
+
+    @Transactional
+    public void handleFailedPayment(Long userId, String externalPaymentId) {
+        subscriptionRepository.findByUserId(userId).ifPresent(sub -> {
+            if (sub.isActive()) {
+                sub.setStatus(SubscriptionStatus.PAST_DUE);
+                subscriptionRepository.save(sub);
+                IdentityClient.UserInfo user = identityClient.getUserById(userId);
+                if (user != null && user.email != null) {
+                    notificationClient.sendPaymentFailed(user.email, user.name, sub.getPlan().name());
+                }
+            }
+        });
+    }
+
+    private void checkAndNotifyLimits(Long userId, int currentCount) {
+        Optional<Subscription> opt = getActiveSubscription(userId);
+        if (opt.isEmpty()) return;
+        int limit = getMessageLimit(opt.get().getPlan());
+        if (limit == -1) return;
+        double usagePercentage = (currentCount * 100.0) / limit;
+        boolean shouldNotify = (usagePercentage >= 80.0 && usagePercentage < 81.0) ||
+                (usagePercentage >= 100.0 && usagePercentage < 101.0);
+        if (shouldNotify) {
+            IdentityClient.UserInfo user = identityClient.getUserById(userId);
+            if (user != null && user.email != null) {
+                notificationClient.sendMessageLimit(user.email, user.name, currentCount, limit, usagePercentage);
+            }
+        }
+    }
+}

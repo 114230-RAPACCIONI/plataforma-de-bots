@@ -1,0 +1,104 @@
+package com.tomirapaccioni.botplatform.runtime.infrastructure.integration;
+
+import com.tomirapaccioni.botplatform.runtime.domain.subscription.Subscription;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.*;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.web.util.UriComponentsBuilder;
+
+import java.util.Map;
+import java.util.Optional;
+
+@Component
+@Slf4j
+@RequiredArgsConstructor
+public class SubscriptionClient {
+
+    private final RestTemplate restTemplate;
+
+    @Value("${app.subscription.url:}")
+    private String subscriptionUrl;
+
+    @Value("${app.internal.key:}")
+    private String internalKey;
+
+    public boolean isConfigured() {
+        return subscriptionUrl != null && !subscriptionUrl.isBlank();
+    }
+
+    private String base() {
+        return subscriptionUrl.trim().replaceAll("/$", "");
+    }
+
+    private HttpHeaders withUserId(Long userId) {
+        HttpHeaders h = new HttpHeaders();
+        if (internalKey != null && !internalKey.isBlank()) h.set("X-Internal-Key", internalKey);
+        if (userId != null) h.set("X-User-Id", String.valueOf(userId));
+        return h;
+    }
+
+    public Optional<Subscription> getActiveSubscription(Long userId) {
+        if (!isConfigured() || userId == null) return Optional.empty();
+        try {
+            String url = UriComponentsBuilder.fromHttpUrl(base() + "/api/subscriptions/active").queryParam("userId", userId).toUriString();
+            ResponseEntity<Subscription> r = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(withUserId(userId)), Subscription.class);
+            if (r.getStatusCode().is2xxSuccessful() && r.getBody() != null) return Optional.of(r.getBody());
+        } catch (Exception e) {
+            log.debug("Error getActiveSubscription: {}", e.getMessage());
+        }
+        return Optional.empty();
+    }
+
+    public boolean canCreateBot(Long userId, int currentCount) {
+        if (!isConfigured()) return false;
+        try {
+            String url = UriComponentsBuilder.fromHttpUrl(base() + "/api/subscriptions/can-create-bot")
+                    .queryParam("userId", userId).queryParam("currentCount", currentCount).toUriString();
+            ResponseEntity<Map> r = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(withUserId(userId)), Map.class);
+            if (r.getStatusCode().is2xxSuccessful() && r.getBody() != null)
+                return Boolean.TRUE.equals(r.getBody().get("allowed"));
+        } catch (Exception e) {
+            log.debug("Error canCreateBot: {}", e.getMessage());
+        }
+        return false;
+    }
+
+    public boolean canProcessMessage(Long userId) {
+        if (!isConfigured()) return false;
+        try {
+            String url = UriComponentsBuilder.fromHttpUrl(base() + "/api/subscriptions/can-process-message").queryParam("userId", userId).toUriString();
+            ResponseEntity<Map> r = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(withUserId(userId)), Map.class);
+            if (r.getStatusCode().is2xxSuccessful() && r.getBody() != null)
+                return Boolean.TRUE.equals(r.getBody().get("allowed"));
+        } catch (Exception e) {
+            log.debug("Error canProcessMessage: {}", e.getMessage());
+        }
+        return false;
+    }
+
+    public int getCurrentMessageCount(Long userId) {
+        if (!isConfigured()) return 0;
+        try {
+            String url = UriComponentsBuilder.fromHttpUrl(base() + "/api/subscriptions/usage").queryParam("userId", userId).toUriString();
+            ResponseEntity<Map> r = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(withUserId(userId)), Map.class);
+            if (r.getStatusCode().is2xxSuccessful() && r.getBody() != null && r.getBody().containsKey("currentCount"))
+                return ((Number) r.getBody().get("currentCount")).intValue();
+        } catch (Exception e) {
+            log.debug("Error getCurrentMessageCount: {}", e.getMessage());
+        }
+        return 0;
+    }
+
+    public void recordMessage(Long userId) {
+        if (!isConfigured()) return;
+        try {
+            restTemplate.exchange(base() + "/api/subscriptions/record-message?userId=" + userId,
+                    HttpMethod.POST, new HttpEntity<>(withUserId(userId)), Map.class);
+        } catch (Exception e) {
+            log.warn("Error recordMessage: {}", e.getMessage());
+        }
+    }
+}
