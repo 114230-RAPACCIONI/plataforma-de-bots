@@ -1,0 +1,11 @@
+# Variables de entorno (no subir secretos)
+.env
+.env.local
+.env.*.local
+
+# Logs del script de arranque
+logs/
+
+# IDE (por si se agregan más)
+.idea/
+*.iml

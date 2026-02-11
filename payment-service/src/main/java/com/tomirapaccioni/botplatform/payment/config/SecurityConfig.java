@@ -37,7 +37,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/payments/create-preference").authenticated()
                         .requestMatchers("/api/payments/webhook", "/api/payments/callback").permitAll()
                         .requestMatchers("/api/payments/status/**").authenticated()
-                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/actuator/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(session -> session

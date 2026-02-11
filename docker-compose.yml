@@ -1,0 +1,180 @@
+# Bot Platform - Microservicios
+# Uso: docker compose up -d
+# Requiere: Docker y Docker Compose v2
+
+services:
+  identity-service:
+    build:
+      context: ./identity-service
+      dockerfile: Dockerfile
+    container_name: identity-service
+    ports:
+      - "8081:8081"
+    environment:
+      SERVER_PORT: 8081
+      JWT_SECRET: ${JWT_SECRET:-devJwtSecretKeyAtLeast256BitsLongForLocalDocker}
+      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200,http://localhost:3000}
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8081/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  notification-service:
+    build:
+      context: ./notification-service
+      dockerfile: Dockerfile
+    container_name: notification-service
+    ports:
+      - "8082:8082"
+    environment:
+      SERVER_PORT: 8082
+      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:4200}
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8082/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  api-key-service:
+    build:
+      context: ./api-key-service
+      dockerfile: Dockerfile
+    container_name: api-key-service
+    ports:
+      - "8085:8085"
+    environment:
+      SERVER_PORT: 8085
+      JWT_SECRET: ${JWT_SECRET:-devJwtSecretKeyAtLeast256BitsLongForLocalDocker}
+      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8085/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+  bot-catalog-service:
+    build:
+      context: ./bot-catalog-service
+      dockerfile: Dockerfile
+    container_name: bot-catalog-service
+    ports:
+      - "8086:8086"
+    environment:
+      SERVER_PORT: 8086
+      JWT_SECRET: ${JWT_SECRET:-devJwtSecretKeyAtLeast256BitsLongForLocalDocker}
+      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8086/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+  subscription-service:
+    build:
+      context: ./subscription-service
+      dockerfile: Dockerfile
+    container_name: subscription-service
+    ports:
+      - "8084:8084"
+    environment:
+      SERVER_PORT: 8084
+      JWT_SECRET: ${JWT_SECRET:-devJwtSecretKeyAtLeast256BitsLongForLocalDocker}
+      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      IDENTITY_SERVICE_URL: http://identity-service:8081
+      NOTIFICATION_SERVICE_URL: http://notification-service:8082
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:4200}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8084/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  payment-service:
+    build:
+      context: ./payment-service
+      dockerfile: Dockerfile
+    container_name: payment-service
+    ports:
+      - "8083:8083"
+    environment:
+      SERVER_PORT: 8083
+      JWT_SECRET: ${JWT_SECRET:-devJwtSecretKeyAtLeast256BitsLongForLocalDocker}
+      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      IDENTITY_SERVICE_URL: http://identity-service:8081
+      SUBSCRIPTION_SERVICE_URL: http://subscription-service:8084
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:4200}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
+      MERCADOPAGO_ACCESS_TOKEN: ${MERCADOPAGO_ACCESS_TOKEN:-}
+      MERCADOPAGO_WEBHOOK_SECRET: ${MERCADOPAGO_WEBHOOK_SECRET:-}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+      subscription-service:
+        condition: service_healthy
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8083/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+  bot-runtime-service:
+    build:
+      context: ./bot-runtime-service
+      dockerfile: Dockerfile
+    container_name: bot-runtime-service
+    ports:
+      - "8087:8087"
+    environment:
+      SERVER_PORT: 8087
+      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      BOT_CATALOG_SERVICE_URL: http://bot-catalog-service:8086
+      SUBSCRIPTION_SERVICE_URL: http://subscription-service:8084
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
+    depends_on:
+      bot-catalog-service:
+        condition: service_healthy
+      subscription-service:
+        condition: service_healthy
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8087/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+networks:
+  botplatform:
+    driver: bridge

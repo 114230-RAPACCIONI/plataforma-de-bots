@@ -46,7 +46,7 @@ public class SecurityConfig {
                                 "/api/subscriptions/can-process-message", "/api/subscriptions/record-message",
                                 "/api/subscriptions/usage").authenticated()
                         .requestMatchers("/api/subscriptions/**").authenticated()
-                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/actuator/**").permitAll()
                         .requestMatchers("/h2-console/**").permitAll()
                         .anyRequest().authenticated()
                 )

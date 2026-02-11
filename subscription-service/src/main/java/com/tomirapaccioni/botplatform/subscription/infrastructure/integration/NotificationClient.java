@@ -25,6 +25,9 @@ public class NotificationClient {
     @Value("${app.frontend.base-url:http://localhost:4200}")
     private String frontendBaseUrl;
 
+    @Value("${app.internal.key:}")
+    private String internalKey;
+
     public boolean sendSubscriptionActivated(String to, String name, String plan) {
         return post("subscription-activated", Map.of(
                 "to", to,
@@ -60,6 +63,9 @@ public class NotificationClient {
             String url = notificationUrl.trim().replaceAll("/$", "") + "/api/notifications/" + path;
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
+            if (internalKey != null && !internalKey.isBlank()) {
+                headers.set("X-Internal-Key", internalKey);
+            }
             restTemplate.exchange(url, HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
             return true;
         } catch (Exception e) {
