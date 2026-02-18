@@ -38,7 +38,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/internal/users/**").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/actuator/**").permitAll()
                         .requestMatchers("/h2-console/**").permitAll()
-                        .requestMatchers("/api/auth/me", "/api/auth/refresh").authenticated()
+                        .requestMatchers("/api/auth/me", "/api/auth/refresh", "/api/internal/on-user-registered").authenticated()
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(session -> session

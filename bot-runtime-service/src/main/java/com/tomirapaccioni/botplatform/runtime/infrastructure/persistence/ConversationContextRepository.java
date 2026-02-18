@@ -3,6 +3,8 @@ package com.tomirapaccioni.botplatform.runtime.infrastructure.persistence;
 import com.tomirapaccioni.botplatform.runtime.domain.conversation.ConversationContext;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
@@ -16,6 +18,10 @@ public interface ConversationContextRepository extends JpaRepository<Conversatio
     Optional<ConversationContext> findBySessionId(String sessionId);
 
     List<ConversationContext> findByUserId(String userId);
+
+    @EntityGraph(attributePaths = "messages")
+    @Query("SELECT c FROM ConversationContext c WHERE c.userId = :userId")
+    List<ConversationContext> findByUserIdWithMessages(@Param("userId") String userId);
 
     List<ConversationContext> findByLastActivityBefore(LocalDateTime date);
 }

@@ -139,7 +139,7 @@ public class SubscriptionApplicationService {
     @Transactional
     public Usage recordMessage(Long userId) {
         YearMonth current = YearMonth.now();
-        Usage usage = usageRepository.findByUserIdAndPeriod(userId, current.getYear(), current.getMonthValue())
+        Usage usage = usageRepository.findByUserIdAndPeriodYearAndPeriodMonth(userId, current.getYear(), current.getMonthValue())
                 .orElseGet(() -> {
                     Usage u = Usage.builder()
                             .userId(userId)

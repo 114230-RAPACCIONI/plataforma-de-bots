@@ -3,6 +3,8 @@ package com.tomirapaccioni.botplatform.runtime.application.service;
 import com.tomirapaccioni.botplatform.runtime.domain.conversation.ConversationContext;
 import com.tomirapaccioni.botplatform.runtime.domain.conversation.Message;
 
+import com.tomirapaccioni.botplatform.runtime.application.dto.ConversationSummaryDTO;
+
 import java.util.List;
 import java.util.Optional;
 
@@ -12,4 +14,9 @@ public interface MessageService {
     Optional<ConversationContext> getContextBySessionId(String sessionId);
     void updateContext(ConversationContext context);
     List<Message> getLastMessages(ConversationContext context, int count);
+
+    /**
+     * Resúmenes de conversaciones del usuario (para analytics).
+     */
+    List<ConversationSummaryDTO> getConversationSummariesByUserId(String userId);
 }

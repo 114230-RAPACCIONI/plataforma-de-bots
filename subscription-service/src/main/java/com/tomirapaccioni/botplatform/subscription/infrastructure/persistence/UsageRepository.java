@@ -10,11 +10,11 @@ import java.util.Optional;
 
 public interface UsageRepository extends JpaRepository<Usage, Long> {
 
-    Optional<Usage> findByUserIdAndPeriod(Long userId, Integer periodYear, Integer periodMonth);
+    Optional<Usage> findByUserIdAndPeriodYearAndPeriodMonth(Long userId, Integer periodYear, Integer periodMonth);
 
     default Optional<Usage> findCurrentPeriodUsage(Long userId) {
         YearMonth current = YearMonth.now();
-        return findByUserIdAndPeriod(userId, current.getYear(), current.getMonthValue());
+        return findByUserIdAndPeriodYearAndPeriodMonth(userId, current.getYear(), current.getMonthValue());
     }
 
     @Query("SELECT COALESCE(u.messageCount, 0) FROM Usage u " +

@@ -32,13 +32,19 @@ public class InternalKeyAuthenticationFilter extends OncePerRequestFilter {
         if (SecurityContextHolder.getContext().getAuthentication() == null) {
             String key = request.getHeader("X-Internal-Key");
             if (StringUtils.hasText(expectedKey)) {
+                // Producción: exigir X-Internal-Key válida; si falta o no coincide → 401
                 if (key != null && key.equals(expectedKey)) {
                     UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
                             "internal", null, Collections.singletonList(new SimpleGrantedAuthority("ROLE_SERVICE")));
                     SecurityContextHolder.getContext().setAuthentication(auth);
+                } else {
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType("application/json");
+                    response.getWriter().write("{\"error\":\"UNAUTHORIZED\",\"message\":\"Missing or invalid X-Internal-Key\"}");
+                    return;
                 }
             } else {
-                // Desarrollo: sin key configurada, aceptar todas las llamadas a /api/notifications
+                // Desarrollo: sin key configurada, aceptar (no usar en producción)
                 UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
                         "internal", null, Collections.singletonList(new SimpleGrantedAuthority("ROLE_SERVICE")));
                 SecurityContextHolder.getContext().setAuthentication(auth);

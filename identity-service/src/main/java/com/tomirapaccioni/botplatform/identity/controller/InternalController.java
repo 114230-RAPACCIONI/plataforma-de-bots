@@ -1,31 +1,79 @@
 package com.tomirapaccioni.botplatform.identity.controller;
 
+import com.tomirapaccioni.botplatform.identity.application.dto.OnUserRegisteredRequestDTO;
 import com.tomirapaccioni.botplatform.identity.application.service.UserService;
 import com.tomirapaccioni.botplatform.identity.domain.User;
+import com.tomirapaccioni.botplatform.identity.infrastructure.integration.NotificationServiceClient;
+import com.tomirapaccioni.botplatform.identity.infrastructure.integration.SubscriptionServiceClient;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
 /**
- * Endpoints internos para otros microservicios (subscription-service, etc.).
- * Validan X-Internal-Key.
+ * Endpoints internos: otros microservicios (X-Internal-Key) y post-registro (JWT).
  */
+@Slf4j
 @RestController
 @RequestMapping("/api/internal")
 @RequiredArgsConstructor
-@Tag(name = "Interno", description = "Llamadas desde otros servicios")
+@Tag(name = "Interno", description = "Llamadas desde otros servicios y post-registro")
 public class InternalController {
 
     private final UserService userService;
+    private final SubscriptionServiceClient subscriptionClient;
+    private final NotificationServiceClient notificationClient;
 
     @Value("${app.internal.key:}")
     private String internalKey;
+
+    @Value("${app.verification.base-url:http://localhost:8080}")
+    private String verificationBaseUrl;
+
+    /**
+     * Post-registro: el frontend llama con JWT tras registrar. Crea suscripción inicial y envía email de verificación.
+     * Sustituye la llamada al monolito; el gateway enruta aquí.
+     */
+    @PostMapping("/on-user-registered")
+    @Operation(summary = "Post-registro: crear suscripción inicial y enviar email de verificación")
+    public ResponseEntity<?> onUserRegistered(@Valid @RequestBody OnUserRegisteredRequestDTO body) {
+        Object principal = SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        if (!(principal instanceof Long currentUserId)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "No autorizado"));
+        }
+        if (!currentUserId.equals(body.getUserId())) {
+            log.warn("on-user-registered: userId del body no coincide con JWT: body={}, JWT={}", body.getUserId(), currentUserId);
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "El userId no coincide con el usuario autenticado"));
+        }
+
+        try {
+            if (subscriptionClient.isConfigured()) {
+                subscriptionClient.createInitialSubscription(body.getUserId());
+            } else {
+                log.warn("subscription-service no configurada; no se crea suscripción inicial");
+            }
+            String verificationUrl = verificationBaseUrl.trim().replaceAll("/$", "") + "/api/auth/verify-email?token=" + body.getVerificationToken();
+            if (notificationClient.isConfigured()) {
+                notificationClient.sendVerificationEmail(body.getEmail(), body.getName(), verificationUrl);
+            } else {
+                log.warn("notification-service no configurada; no se envía email de verificación");
+            }
+            log.info("Post-registro completado para usuario {}: suscripción y email de verificación", body.getUserId());
+            return ResponseEntity.ok(Map.of("status", "ok", "message", "Suscripción creada y email enviado"));
+        } catch (Exception e) {
+            log.error("Error en on-user-registered para usuario {}: {}", body.getUserId(), e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "Error al crear suscripción o enviar email: " + e.getMessage()));
+        }
+    }
 
     @GetMapping("/users/{userId}")
     @Operation(summary = "Obtener usuario por ID (email, name para notificaciones)")

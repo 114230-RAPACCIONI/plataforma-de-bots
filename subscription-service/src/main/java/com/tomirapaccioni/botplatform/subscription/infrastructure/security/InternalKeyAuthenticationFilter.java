@@ -10,6 +10,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
@@ -30,6 +31,15 @@ public class InternalKeyAuthenticationFilter extends OncePerRequestFilter {
         if (SecurityContextHolder.getContext().getAuthentication() == null) {
             String key = request.getHeader("X-Internal-Key");
             String userIdHeader = request.getHeader("X-User-Id");
+            boolean isInternalPath = request.getRequestURI() != null && request.getRequestURI().startsWith("/api/internal/");
+            if (isInternalPath && StringUtils.hasText(internalKey)) {
+                if (key == null || !key.equals(internalKey)) {
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType("application/json");
+                    response.getWriter().write("{\"error\":\"UNAUTHORIZED\",\"message\":\"Missing or invalid X-Internal-Key\"}");
+                    return;
+                }
+            }
             if (key != null && userIdHeader != null && !userIdHeader.isBlank()) {
                 if (internalKey == null || internalKey.isBlank() || key.equals(internalKey)) {
                     try {

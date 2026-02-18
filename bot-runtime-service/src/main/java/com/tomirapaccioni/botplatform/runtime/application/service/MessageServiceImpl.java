@@ -1,5 +1,6 @@
 package com.tomirapaccioni.botplatform.runtime.application.service;
 
+import com.tomirapaccioni.botplatform.runtime.application.dto.ConversationSummaryDTO;
 import com.tomirapaccioni.botplatform.runtime.domain.conversation.ConversationContext;
 import com.tomirapaccioni.botplatform.runtime.domain.conversation.Message;
 import com.tomirapaccioni.botplatform.runtime.infrastructure.persistence.ConversationContextRepository;
@@ -11,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -59,5 +61,20 @@ public class MessageServiceImpl implements MessageService {
     @Transactional(readOnly = true)
     public List<Message> getLastMessages(ConversationContext context, int count) {
         return context.getLastMessages(count);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ConversationSummaryDTO> getConversationSummariesByUserId(String userId) {
+        List<ConversationContext> contexts = conversationContextRepository.findByUserIdWithMessages(userId);
+        return contexts.stream()
+                .map(ctx -> ConversationSummaryDTO.builder()
+                        .sessionId(ctx.getSessionId())
+                        .botId(ctx.getBotId())
+                        .userId(ctx.getUserId())
+                        .messageCount(ctx.getMessages() != null ? ctx.getMessages().size() : 0)
+                        .lastActivity(ctx.getLastActivity())
+                        .build())
+                .collect(Collectors.toList());
     }
 }
