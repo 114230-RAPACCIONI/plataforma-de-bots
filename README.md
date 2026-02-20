@@ -6,6 +6,8 @@ Arquitectura de microservicios en Java 17 y Spring Boot 3 para la plataforma de 
 
 El **api-gateway** (puerto **8080**) es el único punto de entrada para el frontend. Enruta cada request al microservicio correspondiente y añade los headers internos (X-Internal-Key, X-User-Id cuando aplica). El dashboard debe apuntar a `http://localhost:8080` (o la URL del gateway en producción).
 
+**Importante:** El dashboard debe usar **una sola base URL** (8080) para todas las llamadas (auth, bots, suscripciones, pagos, etc.). No configurar una URL distinta para auth: todo debe pasar por el gateway.
+
 ### Cómo el front le pega a cada microservicio
 
 El frontend (dashboard) usa una sola base URL: **`http://localhost:8080`**. Todas las llamadas pasan por el gateway, que reenvía por path al microservicio indicado:

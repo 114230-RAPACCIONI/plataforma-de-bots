@@ -3,6 +3,7 @@ package com.tomirapaccioni.botplatform.botcatalog.application.service;
 import com.tomirapaccioni.botplatform.botcatalog.domain.Bot;
 import com.tomirapaccioni.botplatform.botcatalog.domain.BotConfig;
 import com.tomirapaccioni.botplatform.botcatalog.domain.BotType;
+import com.tomirapaccioni.botplatform.botcatalog.infrastructure.integration.SubscriptionClient;
 import com.tomirapaccioni.botplatform.botcatalog.infrastructure.persistence.BotRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,6 +19,7 @@ import java.util.Optional;
 public class BotCatalogApplicationService {
 
     private final BotRepository botRepository;
+    private final SubscriptionClient subscriptionClient;
 
     public Optional<Bot> getBotById(String botId) {
         try {
@@ -59,6 +61,11 @@ public class BotCatalogApplicationService {
                                 String description, Boolean active, BotConfig config) {
         if (botId == null || botId.isBlank()) {
             throw new IllegalArgumentException("El ID del bot es requerido");
+        }
+        int currentCount = getBotsByUserId(userId).size();
+        if (!subscriptionClient.canCreateBot(userId, currentCount)) {
+            throw new IllegalStateException(
+                    "Has alcanzado el límite de bots de tu plan. Actualizá tu suscripción para crear más bots.");
         }
         if (botRepository.existsById(botId)) {
             throw new IllegalArgumentException("Ya existe un bot con ID: " + botId);
