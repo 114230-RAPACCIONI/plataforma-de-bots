@@ -40,6 +40,9 @@ public class AuthServiceImpl implements AuthService {
     @Value("${app.frontend.base-url:http://localhost:4200}")
     private String frontendBaseUrl;
 
+    @Value("${app.verification.base-url:http://localhost:8080}")
+    private String verificationBaseUrl;
+
     private static final int PASSWORD_RESET_EXPIRATION_HOURS = 1;
 
     @Override
@@ -137,7 +140,11 @@ public class AuthServiceImpl implements AuthService {
         }
         user.setVerificationToken(UUID.randomUUID().toString());
         userService.save(user);
-        log.info("Token de verificaci?n regenerado para: {}", email);
+        String verificationUrl = verificationBaseUrl.trim().replaceAll("/$", "") + "/api/auth/verify-email?token=" + user.getVerificationToken();
+        if (notificationClient.isConfigured()) {
+            notificationClient.sendVerificationEmail(user.getEmail(), user.getName(), verificationUrl);
+        }
+        log.info("Token de verificaci?n regenerado y email enviado para: {}", email);
     }
 
     @Override

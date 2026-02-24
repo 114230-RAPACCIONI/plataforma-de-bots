@@ -83,8 +83,13 @@ services:
       SERVER_PORT: 8082
       INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
       FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:4200}
-      # Sin SMTP en dev: solo loguea el email (no intenta conectar)
-      EMAIL_MODE: ${EMAIL_MODE:-console}
+      # smtp = envía por Gmail/SMTP; console = solo loguea (no envía). Definir MAIL_USERNAME y MAIL_PASSWORD en .env para envío real.
+      EMAIL_MODE: ${EMAIL_MODE:-smtp}
+      MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      EMAIL_FROM: ${EMAIL_FROM:-${MAIL_USERNAME}}
     networks:
       - botplatform
     healthcheck:

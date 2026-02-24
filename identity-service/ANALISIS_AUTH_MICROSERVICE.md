@@ -1,5 +1,7 @@
 # Análisis Arquitectónico – Auth Microservice (identity-service)
 
+> **Deprecado.** La documentación técnica oficial está en **[docs/identity-service.html](docs/identity-service.html)**. Este archivo se mantiene solo como referencia histórica del análisis previo.
+
 **Rol:** Software Architect Senior – Java, Spring Boot, Microservicios  
 **Alcance:** identity-service (Auth) – análisis funcional, técnico y propuesta de mejora production-ready.
 

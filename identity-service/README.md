@@ -2,6 +2,8 @@
 
 Microservicio de **identidad y autenticación** para Bot Platform. Primer servicio extraído en la migración a microservicios.
 
+**Documentación técnica oficial:** [docs/identity-service.html](docs/identity-service.html) (overview, arquitectura, endpoints, modelo de datos, flujos, configuración, checklist production-ready).
+
 ---
 
 ## Comportamiento

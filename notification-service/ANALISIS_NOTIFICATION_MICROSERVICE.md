@@ -1,5 +1,7 @@
 # Análisis – Notification Microservice (notification-service)
 
+> **Deprecado.** La documentación técnica oficial está en **[docs/notification-service.html](docs/notification-service.html)**. Este archivo se mantiene solo como referencia histórica.
+
 **Rol:** Software Architect Senior – Java, Spring Boot, Microservicios  
 **Alcance:** notification-service – análisis funcional, técnico y checklist Production Ready.
 

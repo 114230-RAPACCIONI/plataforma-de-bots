@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>identity-service — Documentación técnica</title>
+  <style>
+    :root { --bg: #0f172a; --surface: #1e293b; --text: #e2e8f0; --muted: #94a3b8; --accent: #6366f1; --border: #334155; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; margin: 0; padding: 2rem; max-width: 900px; margin-left: auto; margin-right: auto; }
+    h1 { font-size: 1.75rem; border-bottom: 2px solid var(--accent); padding-bottom: 0.5rem; margin-top: 2rem; }
+    h1:first-of-type { margin-top: 0; }
+    h2 { font-size: 1.25rem; color: var(--accent); margin-top: 2rem; }
+    h3 { font-size: 1rem; margin-top: 1.25rem; }
+    p { margin: 0.5rem 0; color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.9rem; }
+    th, td { border: 1px solid var(--border); padding: 0.5rem 0.75rem; text-align: left; }
+    th { background: var(--surface); color: var(--text); font-weight: 600; }
+    tr:nth-child(even) { background: rgba(30,41,59,0.5); }
+    code { background: var(--surface); padding: 0.15rem 0.4rem; border-radius: 4px; font-size: 0.85em; }
+    pre { background: var(--surface); padding: 1rem; border-radius: 6px; overflow-x: auto; font-size: 0.85rem; border: 1px solid var(--border); }
+    ul { margin: 0.5rem 0; padding-left: 1.5rem; color: var(--muted); }
+    .badge { display: inline-block; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 600; }
+    .badge-public { background: #065f46; color: #a7f3d0; }
+    .badge-bearer { background: #4c1d95; color: #e9d5ff; }
+    .badge-internal { background: #1e3a8a; color: #bfdbfe; }
+    .checklist { list-style: none; padding-left: 0; }
+    .checklist li { padding: 0.25rem 0; padding-left: 1.5rem; position: relative; color: var(--muted); }
+    .checklist li::before { content: "☑"; position: absolute; left: 0; color: #22c55e; }
+  </style>
+</head>
+<body>
+
+  <h1>identity-service</h1>
+  <p>Documentación técnica oficial — Bot Platform. Última actualización según estado production-ready.</p>
+
+  <h2>1. Overview</h2>
+  <h3>Responsabilidad</h3>
+  <p>Microservicio de <strong>identidad y autenticación</strong>: registro de usuarios, login, emisión y validación de JWT (access + refresh), verificación de email, y flujos de contraseña (olvidé / restablecer / cambiar). Es la única fuente de verdad de usuarios para el resto de la plataforma.</p>
+  <h3>Qué problema resuelve</h3>
+  <ul>
+    <li>Registro seguro (contraseña hasheada, estado pendiente de verificación).</li>
+    <li>Autenticación con JWT y renovación sin re-login (refresh token).</li>
+    <li>Verificación de email y reenvío de enlace.</li>
+    <li>Recuperación de contraseña (forgot → email con link → reset) y cambio de contraseña con sesión activa.</li>
+    <li>Exposición de datos de usuario (email, name) a otros servicios vía API interna (X-Internal-Key).</li>
+  </ul>
+  <h3>Qué NO hace</h3>
+  <ul>
+    <li>No gestiona suscripciones, planes ni límites (delega en subscription-service).</li>
+    <li>No envía emails (delega en notification-service).</li>
+    <li>No gestiona API Keys de negocio (api-key-service).</li>
+    <li>No contiene lógica de bots, pagos ni analytics.</li>
+  </ul>
+
+  <h2>2. Arquitectura</h2>
+  <pre>
+┌─────────────────────────────────────────────────────────────────┐
+│  Controllers (adaptadores HTTP)                                  │
+│  AuthController (/api/auth/*)  InternalController (/api/internal)│
+└───────────────────────────────┬─────────────────────────────────┘
+                                │
+┌───────────────────────────────▼─────────────────────────────────┐
+│  Application layer                                              │
+│  AuthService, UserService (orquestación, reglas de negocio)     │
+└───────────────────────────────┬─────────────────────────────────┘
+                                │
+┌───────────────────────────────▼─────────────────────────────────┐
+│  Domain                                                         │
+│  User, UserStatus, PasswordResetToken (entidades y enums)       │
+└───────────────────────────────┬─────────────────────────────────┘
+                                │
+┌───────────────────────────────▼─────────────────────────────────┐
+│  Infrastructure                                                 │
+│  UserRepository, PasswordResetTokenRepository,                  │
+│  JwtTokenProvider, NotificationServiceClient                    │
+└─────────────────────────────────────────────────────────────────┘
+  </pre>
+  <h3>Dependencias externas</h3>
+  <ul>
+    <li><strong>notification-service</strong>: envío de email de verificación (post-registro) y de restablecer contraseña.</li>
+    <li><strong>subscription-service</strong>: creación de suscripción inicial tras registro (POST /api/internal/on-user-registered).</li>
+  </ul>
+  <h3>Eventos</h3>
+  <p>No publica ni consume eventos de cola. Integración vía REST síncrono (llamadas HTTP a notification y subscription).</p>
+
+  <h2>3. Endpoints</h2>
+  <table>
+    <thead>
+      <tr><th>Método</th><th>URL</th><th>Descripción</th><th>Seguridad</th><th>Request / Response</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>POST</td><td>/api/auth/register</td><td>Registrar usuario</td><td><span class="badge badge-public">Público</span></td><td>Body: email, password, name, company?, phone?. Response: 201 { token, refreshToken, userId, email, name, emailVerified, verificationToken? }</td></tr>
+      <tr><td>POST</td><td>/api/auth/login</td><td>Iniciar sesión</td><td><span class="badge badge-public">Público</span></td><td>Body: email, password. Response: 200 { token, refreshToken, userId, email, name, emailVerified }</td></tr>
+      <tr><td>GET</td><td>/api/auth/me</td><td>Usuario actual</td><td><span class="badge badge-bearer">Bearer JWT</span></td><td>Header: Authorization Bearer. Response: 200 { userId, email, name, emailVerified }</td></tr>
+      <tr><td>POST</td><td>/api/auth/refresh</td><td>Renovar tokens</td><td><span class="badge badge-public">Público</span></td><td>Body: { refreshToken }. Response: 200 { token, refreshToken, userId, email, name, emailVerified }</td></tr>
+      <tr><td>GET</td><td>/api/auth/verify-email</td><td>Verificar email con token</td><td><span class="badge badge-public">Público</span></td><td>Query: token. Response: 200 { status, message }</td></tr>
+      <tr><td>POST</td><td>/api/auth/resend-verification</td><td>Reenviar email verificación</td><td><span class="badge badge-public">Público</span></td><td>Query: email. Response: 200 { status, message }</td></tr>
+      <tr><td>POST</td><td>/api/auth/forgot-password</td><td>Solicitar reset contraseña</td><td><span class="badge badge-public">Público</span></td><td>Body: { email }. Response: 200 { message } (siempre genérico)</td></tr>
+      <tr><td>POST</td><td>/api/auth/reset-password</td><td>Restablecer contraseña con token</td><td><span class="badge badge-public">Público</span></td><td>Body: token, newPassword, confirmPassword. Response: 200 { status, message }</td></tr>
+      <tr><td>POST</td><td>/api/auth/change-password</td><td>Cambiar contraseña (sesión activa)</td><td><span class="badge badge-bearer">Bearer JWT</span></td><td>Body: currentPassword, newPassword. Response: 200 { status, message }</td></tr>
+      <tr><td>POST</td><td>/api/internal/on-user-registered</td><td>Post-registro: suscripción + email</td><td><span class="badge badge-internal">X-Internal-Key</span></td><td>Body: userId, email, name, verificationToken. Llama a subscription y notification.</td></tr>
+      <tr><td>GET</td><td>/api/internal/users/{userId}</td><td>Obtener usuario (email, name)</td><td><span class="badge badge-internal">X-Internal-Key</span></td><td>Response: 200 { id, email, name }</td></tr>
+    </tbody>
+  </table>
+
+  <h2>4. Modelo de datos</h2>
+  <h3>Entidades principales</h3>
+  <ul>
+    <li><strong>User</strong>: id, email, passwordHash, name, company, phone, status, verificationToken, createdAt, updatedAt, lastLoginAt.</li>
+    <li><strong>PasswordResetToken</strong>: id, userId, token, expiresAt, usedAt (índice único por token).</li>
+  </ul>
+  <h3>Estados (enums)</h3>
+  <ul>
+    <li><strong>UserStatus</strong>: PENDING_VERIFICATION, ACTIVE, SUSPENDED, INACTIVE.</li>
+  </ul>
+  <h3>Relaciones</h3>
+  <p>PasswordResetToken.userId referencia User.id (lógico; sin FK explícita en código). Un usuario puede tener varios tokens de reset (solo uno válido no usado/no expirado a la vez en la práctica).</p>
+
+  <h2>5. Flujos principales</h2>
+  <h3>Registro de usuario</h3>
+  <ol>
+    <li>Cliente POST /api/auth/register con email, password (min 8 chars), name, etc.</li>
+    <li>Identity crea User en PENDING_VERIFICATION, genera verificationToken, devuelve JWT + refreshToken + verificationToken.</li>
+    <li>Cliente (o BFF) llama POST /api/internal/on-user-registered con JWT o datos; identity-service (o quien exponga el endpoint) llama a subscription-service (crear suscripción inicial) y notification-service (enviar email con link de verificación).</li>
+    <li>Usuario hace clic en el link → GET /api/auth/verify-email?token=... → identity marca User como ACTIVE y borra verificationToken.</li>
+  </ol>
+  <h3>Login</h3>
+  <ol>
+    <li>POST /api/auth/login con email y password. Solo usuarios ACTIVE pueden iniciar sesión.</li>
+    <li>Se valida contraseña (BCrypt), se actualiza lastLoginAt, se emiten access token y refresh token.</li>
+  </ol>
+  <h3>Forgot password → Reset password</h3>
+  <ol>
+    <li>POST /api/auth/forgot-password con email. Si el usuario existe, se genera PasswordResetToken (expira 1h), se persiste y se llama a notification-service para enviar email con link {frontendBaseUrl}/reset-password?token=...</li>
+    <li>Usuario abre el link; el front envía POST /api/auth/reset-password con token, newPassword, confirmPassword. Se valida token (no usado, no expirado), se actualiza contraseña y se marca token como usado.</li>
+  </ol>
+  <h3>Change password</h3>
+  <ol>
+    <li>Cliente autenticado envía POST /api/auth/change-password con currentPassword y newPassword. Se valida la contraseña actual y se actualiza a la nueva (hash).</li>
+  </ol>
+
+  <h2>6. Configuración requerida</h2>
+  <table>
+    <thead>
+      <tr><th>Variable</th><th>Descripción</th><th>Producción</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>SERVER_PORT</td><td>Puerto HTTP (default 8081)</td><td>Opcional</td></tr>
+      <tr><td>JWT_SECRET</td><td>Secreto para firmar JWT (min 256 bits)</td><td>Obligatorio</td></tr>
+      <tr><td>JWT_EXPIRATION_MS</td><td>Vida del access token (default 30 min)</td><td>Recomendado</td></tr>
+      <tr><td>JWT_REFRESH_EXPIRATION_MS</td><td>Vida del refresh token (default 7 días)</td><td>Recomendado</td></tr>
+      <tr><td>CORS_ALLOWED_ORIGINS</td><td>Orígenes permitidos (separados por coma)</td><td>Obligatorio</td></tr>
+      <tr><td>INTERNAL_KEY</td><td>Clave para /api/internal/* (X-Internal-Key)</td><td>Obligatorio</td></tr>
+      <tr><td>SUBSCRIPTION_SERVICE_URL</td><td>URL del subscription-service</td><td>Obligatorio si se usa on-user-registered</td></tr>
+      <tr><td>NOTIFICATION_SERVICE_URL</td><td>URL del notification-service</td><td>Obligatorio para emails</td></tr>
+      <tr><td>VERIFICATION_BASE_URL</td><td>Base URL del enlace de verificación (gateway)</td><td>Recomendado</td></tr>
+      <tr><td>FRONTEND_BASE_URL</td><td>Base URL del frontend (link reset password)</td><td>Recomendado</td></tr>
+      <tr><td>SPRING_DATASOURCE_*</td><td>URL, usuario, contraseña de BD (PostgreSQL en prod)</td><td>Obligatorio</td></tr>
+    </tbody>
+  </table>
+  <p><strong>Secrets:</strong> JWT_SECRET e INTERNAL_KEY no deben tener valores por defecto en producción. H2 console debe deshabilitarse (H2_CONSOLE_ENABLED=false) o restringirse por perfil.</p>
+
+  <h2>7. Consideraciones técnicas</h2>
+  <ul>
+    <li><strong>Retry:</strong> No hay retry automático en identity; los clientes (front, otros servicios) pueden reintentar según necesidad.</li>
+    <li><strong>Manejo de errores:</strong> GlobalExceptionHandler centralizado (IllegalArgumentException → 400, UnauthorizedException → 401, IllegalStateException → 409, Exception → 500). Controllers sin try/catch redundante.</li>
+    <li><strong>Logging:</strong> LOGIN_SUCCESS / LOGIN_FAILED, REGISTER_SUCCESS, y transiciones de verify/reset/change password sin datos sensibles.</li>
+    <li><strong>Seguridad:</strong> /api/auth/refresh y endpoints públicos de auth en permitAll(); /me y /change-password requieren JWT. Contraseña con @Size(min=8) en registro y en DTOs de reset/change.</li>
+    <li><strong>Escalabilidad:</strong> Stateless (JWT); solo BD como estado). Múltiples instancias comparten mismo JWT_SECRET y misma BD.</li>
+  </ul>
+
+  <h2>8. Checklist Production Ready</h2>
+  <ul class="checklist">
+    <li>Validaciones: contraseña mínimo 8 caracteres en registro y en reset/change; confirmación de contraseña en reset.</li>
+    <li>Tokens de reset: expiración 1h y un solo uso.</li>
+    <li>Endpoints documentados y comportamiento estable (register, login, refresh, me, verify-email, resend, forgot, reset, change).</li>
+    <li>Seguridad: refresh en permitAll; JWT_SECRET e INTERNAL_KEY por variable de entorno en prod; CORS restringido.</li>
+    <li>Manejo de errores: GlobalExceptionHandler único; mensajes claros sin filtrar stack a cliente en prod.</li>
+    <li>Logs: login (éxito/fallo), registro, y transiciones de contraseña sin datos sensibles.</li>
+    <li>Configuración: variables de entorno documentadas; BD y URLs de servicios externos configurables.</li>
+    <li>Observabilidad: actuator health expuesto para orquestación.</li>
+  </ul>
+
+  <p style="margin-top: 2rem; font-size: 0.85rem; color: var(--muted);">Documentación legacy (referencia histórica): <a href="../ANALISIS_AUTH_MICROSERVICE.md" style="color: var(--accent);">ANALISIS_AUTH_MICROSERVICE.md</a>.</p>
+
+</body>
+</html>

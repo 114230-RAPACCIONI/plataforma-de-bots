@@ -3,6 +3,9 @@
 .env.local
 .env.*.local
 
+# Credenciales locales (SMTP, etc.) - no subir
+**/application-local.properties
+
 # Logs del script de arranque
 logs/
 
