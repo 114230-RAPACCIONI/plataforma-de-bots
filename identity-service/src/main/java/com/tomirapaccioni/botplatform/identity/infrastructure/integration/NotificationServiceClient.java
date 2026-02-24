@@ -74,4 +74,37 @@ public class NotificationServiceClient {
             return false;
         }
     }
+
+    /**
+     * Envía el email para restablecer contraseña con el enlace que incluye el token.
+     */
+    public boolean sendPasswordResetEmail(String to, String name, String resetUrl) {
+        if (!isConfigured()) {
+            log.warn("notification-service URL no configurada; no se envía email de restablecer contraseña");
+            return false;
+        }
+        try {
+            Map<String, String> body = Map.of(
+                    "to", to,
+                    "name", name != null ? name : "",
+                    "resetUrl", resetUrl);
+            HttpEntity<Map<String, String>> entity = new HttpEntity<>(body, internalHeaders());
+            ResponseEntity<Map> resp = restTemplate.exchange(
+                    base() + "/api/notifications/password-reset",
+                    HttpMethod.POST,
+                    entity,
+                    Map.class);
+            if (resp.getStatusCode().is2xxSuccessful() && resp.getBody() != null) {
+                Boolean sent = (Boolean) resp.getBody().get("sent");
+                if (Boolean.TRUE.equals(sent)) {
+                    log.info("Email de restablecer contraseña enviado a {}", to);
+                    return true;
+                }
+            }
+            return false;
+        } catch (Exception e) {
+            log.warn("Error enviando email de restablecer contraseña: {}", e.getMessage());
+            return false;
+        }
+    }
 }

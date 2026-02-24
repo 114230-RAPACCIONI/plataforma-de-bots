@@ -1,26 +1,30 @@
 package com.tomirapaccioni.botplatform.identity.application.service.impl;
 
-import com.tomirapaccioni.botplatform.identity.application.dto.AuthResponseDTO;
-import com.tomirapaccioni.botplatform.identity.application.dto.LoginRequestDTO;
-import com.tomirapaccioni.botplatform.identity.application.dto.RefreshTokenRequestDTO;
-import com.tomirapaccioni.botplatform.identity.application.dto.RegisterRequestDTO;
+import com.tomirapaccioni.botplatform.identity.application.dto.*;
+import com.tomirapaccioni.botplatform.identity.application.exception.UnauthorizedException;
 import com.tomirapaccioni.botplatform.identity.application.port.TokenProvider;
 import com.tomirapaccioni.botplatform.identity.application.service.AuthService;
 import com.tomirapaccioni.botplatform.identity.application.service.UserService;
+import com.tomirapaccioni.botplatform.identity.domain.PasswordResetToken;
 import com.tomirapaccioni.botplatform.identity.domain.User;
 import com.tomirapaccioni.botplatform.identity.domain.UserStatus;
+import com.tomirapaccioni.botplatform.identity.infrastructure.integration.NotificationServiceClient;
+import com.tomirapaccioni.botplatform.identity.infrastructure.persistence.PasswordResetTokenRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Servicio de autenticación del identity-service.
- * Solo maneja usuario y JWT; no crea suscripción ni envía emails
- * (eso lo hará el monolito o notification-service).
+ * Servicio de autenticaci?n del identity-service.
+ * Solo maneja usuario y JWT; no crea suscripci?n ni env?a emails
+ * (eso lo har? el monolito o notification-service).
  */
 @Slf4j
 @Service
@@ -29,14 +33,23 @@ public class AuthServiceImpl implements AuthService {
 
     private final UserService userService;
     private final TokenProvider tokenProvider;
+    private final PasswordResetTokenRepository passwordResetTokenRepository;
+    private final NotificationServiceClient notificationClient;
+    private final PasswordEncoder passwordEncoder;
+
+    @Value("${app.frontend.base-url:http://localhost:4200}")
+    private String frontendBaseUrl;
+
+    private static final int PASSWORD_RESET_EXPIRATION_HOURS = 1;
 
     @Override
     @Transactional
     public AuthResponseDTO register(RegisterRequestDTO request) {
         if (userService.emailExists(request.getEmail())) {
-            throw new IllegalArgumentException("El email ya está registrado");
+            throw new IllegalArgumentException("El email ya est? registrado");
         }
         User user = userService.createUser(request.getEmail(), request.getPassword(), request.getName(), request.getCompany(), request.getPhone());
+        log.info("REGISTER_SUCCESS userId={} email={}", user.getId(), user.getEmail());
         String token = tokenProvider.generateToken(user.getId(), user.getEmail());
         String refreshToken = tokenProvider.generateRefreshToken(user.getId(), user.getEmail());
         return AuthResponseDTO.builder().token(token).refreshToken(refreshToken).userId(user.getId()).email(user.getEmail()).name(user.getName()).emailVerified(false).verificationToken(user.getVerificationToken()).build();
@@ -47,10 +60,12 @@ public class AuthServiceImpl implements AuthService {
     public AuthResponseDTO login(LoginRequestDTO request) {
         Optional<User> userOpt = userService.validateCredentials(request.getEmail(), request.getPassword());
         if (userOpt.isEmpty()) {
-            throw new IllegalArgumentException("Credenciales inválidas");
+            log.warn("LOGIN_FAILED email={}", request.getEmail());
+            throw new UnauthorizedException("Credenciales inv?lidas");
         }
         User user = userOpt.get();
         userService.updateLastLogin(user.getId());
+        log.info("LOGIN_SUCCESS userId={} email={}", user.getId(), user.getEmail());
         String token = tokenProvider.generateToken(user.getId(), user.getEmail());
         String refreshToken = tokenProvider.generateRefreshToken(user.getId(), user.getEmail());
         return AuthResponseDTO.builder().token(token).refreshToken(refreshToken).userId(user.getId()).email(user.getEmail()).name(user.getName()).emailVerified(user.isEmailVerified()).build();
@@ -61,15 +76,15 @@ public class AuthServiceImpl implements AuthService {
         Long userId = tokenProvider.extractUserId(token);
         String email = tokenProvider.extractEmail(token);
         if (userId == null || email == null) {
-            throw new IllegalArgumentException("Token inválido");
+            throw new UnauthorizedException("Token inv?lido");
         }
         Optional<User> userOpt = userService.findById(userId);
         if (userOpt.isEmpty()) {
-            throw new IllegalArgumentException("Usuario no encontrado");
+            throw new UnauthorizedException("Usuario no encontrado");
         }
         User user = userOpt.get();
         if (!tokenProvider.validateToken(token, user.getEmail())) {
-            throw new IllegalArgumentException("Token inválido o expirado");
+            throw new UnauthorizedException("Token inv?lido o expirado");
         }
         return AuthResponseDTO.builder().userId(user.getId()).email(user.getEmail()).name(user.getName()).emailVerified(user.isEmailVerified()).build();
     }
@@ -80,11 +95,11 @@ public class AuthServiceImpl implements AuthService {
         String email = tokenProvider.extractEmail(refreshToken);
         Long userId = tokenProvider.extractUserId(refreshToken);
         if (email == null || userId == null) {
-            throw new IllegalArgumentException("Refresh token inválido");
+            throw new UnauthorizedException("Refresh token inv?lido");
         }
         Optional<User> userOpt = userService.findById(userId);
         if (userOpt.isEmpty() || !tokenProvider.validateRefreshToken(refreshToken, userOpt.get().getEmail())) {
-            throw new IllegalArgumentException("Refresh token inválido o expirado");
+            throw new UnauthorizedException("Refresh token inv?lido o expirado");
         }
         User user = userOpt.get();
         String newToken = tokenProvider.generateToken(user.getId(), user.getEmail());
@@ -97,7 +112,7 @@ public class AuthServiceImpl implements AuthService {
     public void verifyEmail(String token) {
         Optional<User> userOpt = userService.findByVerificationToken(token);
         if (userOpt.isEmpty()) {
-            throw new IllegalArgumentException("Token de verificación inválido o expirado");
+            throw new IllegalArgumentException("Token de verificaci?n inv?lido o expirado");
         }
         User user = userOpt.get();
         if (user.getStatus() != UserStatus.PENDING_VERIFICATION) {
@@ -122,6 +137,64 @@ public class AuthServiceImpl implements AuthService {
         }
         user.setVerificationToken(UUID.randomUUID().toString());
         userService.save(user);
-        log.info("Token de verificación regenerado para: {}", email);
+        log.info("Token de verificaci?n regenerado para: {}", email);
+    }
+
+    @Override
+    @Transactional
+    public void forgotPassword(ForgotPasswordRequestDTO request) {
+        Optional<User> userOpt = userService.findByEmail(request.getEmail());
+        if (userOpt.isEmpty()) {
+            log.debug("FORGOT_PASSWORD: email no registrado (no se revela)");
+            return;
+        }
+        User user = userOpt.get();
+        String token = UUID.randomUUID().toString();
+        Instant expiresAt = Instant.now().plusSeconds(PASSWORD_RESET_EXPIRATION_HOURS * 3600L);
+        PasswordResetToken resetToken = PasswordResetToken.builder()
+                .userId(user.getId())
+                .token(token)
+                .expiresAt(expiresAt)
+                .build();
+        passwordResetTokenRepository.save(resetToken);
+        String resetUrl = frontendBaseUrl.replaceAll("/$", "") + "/reset-password?token=" + token;
+        notificationClient.sendPasswordResetEmail(user.getEmail(), user.getName(), resetUrl);
+        log.info("FORGOT_PASSWORD: token generado para userId={} email={}", user.getId(), user.getEmail());
+    }
+
+    @Override
+    @Transactional
+    public void resetPassword(ResetPasswordRequestDTO request) {
+        if (!request.getNewPassword().equals(request.getConfirmPassword())) {
+            throw new IllegalArgumentException("Las contrase?as no coinciden");
+        }
+        Optional<PasswordResetToken> tokenOpt = passwordResetTokenRepository.findByToken(request.getToken().trim());
+        if (tokenOpt.isEmpty()) {
+            throw new IllegalArgumentException("Token de restablecimiento inv?lido o expirado");
+        }
+        PasswordResetToken resetToken = tokenOpt.get();
+        if (resetToken.isUsed()) {
+            throw new IllegalArgumentException("Este enlace ya fue utilizado");
+        }
+        if (resetToken.isExpired()) {
+            throw new IllegalArgumentException("El enlace ha expirado. Solicit? uno nuevo.");
+        }
+        userService.updatePassword(resetToken.getUserId(), request.getNewPassword());
+        resetToken.setUsedAt(Instant.now());
+        passwordResetTokenRepository.save(resetToken);
+        log.info("RESET_PASSWORD: contrase?a actualizada para userId={}", resetToken.getUserId());
+    }
+
+    @Override
+    @Transactional
+    public void changePassword(Long userId, ChangePasswordRequestDTO request) {
+        User user = userService.findById(userId)
+                .orElseThrow(() -> new UnauthorizedException("Usuario no encontrado"));
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {
+            log.warn("CHANGE_PASSWORD_FAILED: contrase?a actual incorrecta userId={}", userId);
+            throw new UnauthorizedException("La contrase?a actual es incorrecta");
+        }
+        userService.updatePassword(userId, request.getNewPassword());
+        log.info("CHANGE_PASSWORD_SUCCESS userId={}", userId);
     }
 }

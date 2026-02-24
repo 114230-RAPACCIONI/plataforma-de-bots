@@ -15,6 +15,9 @@ Este servicio **solo** gestiona identidad y tokens:
 - Verificación de email (marcar cuenta como verificada)
 - Reenvío de token de verificación (regenerar token; no envía el email)
 - Consulta del usuario actual (`/me`) y renovación de token (`/refresh`)
+- Olvidé mi contraseña: genera token y envía email con enlace (vía notification-service)
+- Restablecer contraseña con token del email
+- Cambiar contraseña (usuario autenticado con JWT)
 
 **No hace:** creación de suscripción inicial, envío de emails ni gestión de bots/suscripciones. Eso sigue en el monolito o en otros microservicios.
 
@@ -38,6 +41,9 @@ Al registrarse el usuario queda en `PENDING_VERIFICATION`. Solo puede iniciar se
 | `POST /api/auth/refresh` | Sí (body) | Recibe `refreshToken` en el body; si es válido, devuelve nuevo access + refresh token. |
 | `GET /api/auth/verify-email?token=...` | Sí | Busca usuario por `verificationToken`; si existe y está en `PENDING_VERIFICATION`, pasa a `ACTIVE` y borra el token. |
 | `POST /api/auth/resend-verification?email=...` | Sí | Busca usuario por email; si está en `PENDING_VERIFICATION`, regenera `verificationToken` y persiste. No envía el email (lo hace el monolito o notification-service). |
+| `POST /api/auth/forgot-password` | Sí | Body: `{ "email": "..." }`. Si el email existe, genera token (1h), persiste y pide a notification-service que envíe el email con enlace. Siempre responde 200 con mensaje genérico. |
+| `POST /api/auth/reset-password` | Sí | Body: `{ "token": "...", "newPassword": "...", "confirmPassword": "..." }`. Valida token (no usado, no expirado), actualiza contraseña y marca token usado. |
+| `POST /api/auth/change-password` | No (Bearer) | Body: `{ "currentPassword": "...", "newPassword": "..." }`. Valida contraseña actual y actualiza. Requiere JWT. |
 
 ### JWT
 
@@ -109,6 +115,7 @@ O desde el IDE ejecutando la clase `IdentityServiceApplication`.
 - **Puerto:** `8081` (para no chocar con el monolito en 8080).
 - **JWT:** `jwt.secret`, `jwt.expiration`, `jwt.refresh-expiration`; el `secret` debe coincidir con el del monolito.
 - **BD:** Por defecto H2 en memoria; para PostgreSQL, configurar `spring.datasource.*` y usar el perfil correspondiente.
+- **Frontend (reset):** `app.frontend.base-url` (o `FRONTEND_BASE_URL`) para el enlace de restablecer contraseña en el email (ej. `http://localhost:4200`). El link será `{base}/reset-password?token=...`.
 
 ---
 

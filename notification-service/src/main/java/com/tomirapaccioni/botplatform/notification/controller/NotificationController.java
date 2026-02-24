@@ -28,6 +28,13 @@ public class NotificationController {
         return ResponseEntity.ok(Map.of("sent", ok, "type", "verification"));
     }
 
+    @PostMapping("/password-reset")
+    @Operation(summary = "Email para restablecer contraseña")
+    public ResponseEntity<Map<String, Object>> sendPasswordReset(@Valid @RequestBody PasswordResetRequest request) {
+        boolean ok = emailSenderService.sendPasswordReset(request);
+        return ResponseEntity.ok(Map.of("sent", ok, "type", "password-reset"));
+    }
+
     @PostMapping("/welcome")
     @Operation(summary = "Email de bienvenida")
     public ResponseEntity<Map<String, Object>> sendWelcome(@Valid @RequestBody WelcomeRequest request) {

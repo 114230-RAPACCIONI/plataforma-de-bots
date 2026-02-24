@@ -79,4 +79,13 @@ public class UserServiceImpl implements UserService {
     public User save(User user) {
         return userRepository.save(user);
     }
+
+    @Override
+    @Transactional
+    public void updatePassword(Long userId, String newPlainPassword) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado"));
+        user.setPasswordHash(passwordEncoder.encode(newPlainPassword));
+        userRepository.save(user);
+    }
 }

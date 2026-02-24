@@ -1,9 +1,6 @@
 package com.tomirapaccioni.botplatform.identity.controller;
 
-import com.tomirapaccioni.botplatform.identity.application.dto.AuthResponseDTO;
-import com.tomirapaccioni.botplatform.identity.application.dto.LoginRequestDTO;
-import com.tomirapaccioni.botplatform.identity.application.dto.RefreshTokenRequestDTO;
-import com.tomirapaccioni.botplatform.identity.application.dto.RegisterRequestDTO;
+import com.tomirapaccioni.botplatform.identity.application.dto.*;
 import com.tomirapaccioni.botplatform.identity.application.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -12,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -27,68 +25,69 @@ public class AuthController {
 
     @PostMapping("/register")
     @Operation(summary = "Registrar nuevo usuario")
-    public ResponseEntity<?> register(@Valid @RequestBody RegisterRequestDTO request) {
-        try {
-            AuthResponseDTO response = authService.register(request);
-            return ResponseEntity.status(HttpStatus.CREATED).body(response);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
-        }
+    public ResponseEntity<AuthResponseDTO> register(@Valid @RequestBody RegisterRequestDTO request) {
+        AuthResponseDTO response = authService.register(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @PostMapping("/login")
     @Operation(summary = "Iniciar sesión")
-    public ResponseEntity<?> login(@Valid @RequestBody LoginRequestDTO request) {
-        try {
-            AuthResponseDTO response = authService.login(request);
-            return ResponseEntity.ok(response);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", e.getMessage()));
-        }
+    public ResponseEntity<AuthResponseDTO> login(@Valid @RequestBody LoginRequestDTO request) {
+        AuthResponseDTO response = authService.login(request);
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping("/me")
     @Operation(summary = "Usuario actual (requiere Bearer token)")
-    public ResponseEntity<?> getCurrentUser(@RequestHeader("Authorization") String authHeader) {
-        try {
-            String token = authHeader.replace("Bearer ", "").trim();
-            AuthResponseDTO response = authService.getCurrentUser(token);
-            return ResponseEntity.ok(response);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", e.getMessage()));
-        }
+    public ResponseEntity<AuthResponseDTO> getCurrentUser(@RequestHeader("Authorization") String authHeader) {
+        String token = authHeader.replace("Bearer ", "").trim();
+        AuthResponseDTO response = authService.getCurrentUser(token);
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/refresh")
     @Operation(summary = "Refrescar token de acceso")
-    public ResponseEntity<?> refresh(@Valid @RequestBody RefreshTokenRequestDTO request) {
-        try {
-            AuthResponseDTO response = authService.refreshToken(request);
-            return ResponseEntity.ok(response);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", e.getMessage()));
-        }
+    public ResponseEntity<AuthResponseDTO> refresh(@Valid @RequestBody RefreshTokenRequestDTO request) {
+        AuthResponseDTO response = authService.refreshToken(request);
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping("/verify-email")
     @Operation(summary = "Verificar email con token")
-    public ResponseEntity<?> verifyEmail(@RequestParam String token) {
-        try {
-            authService.verifyEmail(token);
-            return ResponseEntity.ok(Map.of("status", "success", "message", "Email verificado exitosamente"));
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
-        }
+    public ResponseEntity<Map<String, String>> verifyEmail(@RequestParam String token) {
+        authService.verifyEmail(token);
+        return ResponseEntity.ok(Map.of("status", "success", "message", "Email verificado exitosamente"));
     }
 
     @PostMapping("/resend-verification")
     @Operation(summary = "Reenviar email de verificación (regenera token)")
-    public ResponseEntity<?> resendVerification(@RequestParam String email) {
-        try {
-            authService.resendVerificationEmail(email);
-            return ResponseEntity.ok(Map.of("status", "success", "message", "Email de verificación reenviado"));
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+    public ResponseEntity<Map<String, String>> resendVerification(@RequestParam String email) {
+        authService.resendVerificationEmail(email);
+        return ResponseEntity.ok(Map.of("status", "success", "message", "Email de verificación reenviado"));
+    }
+
+    @PostMapping("/forgot-password")
+    @Operation(summary = "Solicitar restablecimiento de contraseña (envía email si el usuario existe)")
+    public ResponseEntity<Map<String, String>> forgotPassword(@Valid @RequestBody ForgotPasswordRequestDTO request) {
+        authService.forgotPassword(request);
+        return ResponseEntity.ok(Map.of("message", "Si el email está registrado, recibirás un enlace para restablecer tu contraseña."));
+    }
+
+    @PostMapping("/reset-password")
+    @Operation(summary = "Restablecer contraseña con el token del email")
+    public ResponseEntity<Map<String, String>> resetPassword(@Valid @RequestBody ResetPasswordRequestDTO request) {
+        authService.resetPassword(request);
+        return ResponseEntity.ok(Map.of("status", "success", "message", "Contraseña actualizada correctamente"));
+    }
+
+    @PostMapping("/change-password")
+    @Operation(summary = "Cambiar contraseña (requiere Bearer token)")
+    public ResponseEntity<Map<String, String>> changePassword(@Valid @RequestBody ChangePasswordRequestDTO request, Authentication authentication) {
+        if (authentication == null || !(authentication.getPrincipal() instanceof Long)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
+        Long userId = (Long) authentication.getPrincipal();
+        authService.changePassword(userId, request);
+        return ResponseEntity.ok(Map.of("status", "success", "message", "Contraseña actualizada correctamente"));
     }
 }

@@ -1,9 +1,6 @@
 package com.tomirapaccioni.botplatform.identity.application.service;
 
-import com.tomirapaccioni.botplatform.identity.application.dto.AuthResponseDTO;
-import com.tomirapaccioni.botplatform.identity.application.dto.LoginRequestDTO;
-import com.tomirapaccioni.botplatform.identity.application.dto.RefreshTokenRequestDTO;
-import com.tomirapaccioni.botplatform.identity.application.dto.RegisterRequestDTO;
+import com.tomirapaccioni.botplatform.identity.application.dto.*;
 
 public interface AuthService {
 
@@ -18,4 +15,10 @@ public interface AuthService {
     void verifyEmail(String token);
 
     void resendVerificationEmail(String email);
+
+    void forgotPassword(ForgotPasswordRequestDTO request);
+
+    void resetPassword(ResetPasswordRequestDTO request);
+
+    void changePassword(Long userId, ChangePasswordRequestDTO request);
 }

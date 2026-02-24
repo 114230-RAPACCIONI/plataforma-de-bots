@@ -44,6 +44,19 @@ public class EmailSenderService {
         return send(req.getTo(), "Verifica tu email - Bot Platform", body, "Verificación", req.getVerificationUrl());
     }
 
+    public boolean sendPasswordReset(PasswordResetRequest req) {
+        if (!emailEnabled) {
+            log.info("[EMAIL] Restablecer contraseña (deshabilitado) -> {}", req.getTo());
+            return true;
+        }
+        String body = String.format(
+                "Hola %s,\n\nRecibimos una solicitud para restablecer tu contraseña.\n\n" +
+                "Hacé clic en el siguiente enlace (válido por 1 hora):\n%s\n\n" +
+                "Si no solicitaste este cambio, ignorá este email. Tu contraseña no se modificará.\n\nSaludos,\nBot Platform",
+                req.getName(), req.getResetUrl());
+        return send(req.getTo(), "Restablecer contraseña - Bot Platform", body, "Password reset", req.getResetUrl());
+    }
+
     public boolean sendWelcome(WelcomeRequest req) {
         if (!emailEnabled) {
             log.info("[EMAIL] Bienvenida (deshabilitado) -> {}", req.getTo());
