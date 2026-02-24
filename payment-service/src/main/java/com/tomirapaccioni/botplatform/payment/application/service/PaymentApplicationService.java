@@ -71,8 +71,24 @@ public class PaymentApplicationService {
         }
     }
 
-    public TransactionDTO getPaymentStatus(String paymentId) {
-        return mercadoPagoClient.getPaymentStatus(paymentId);
+    /**
+     * Obtiene el estado de un pago. Si currentUserId no es null, valida que el pago pertenezca al usuario (vía metadata en MP).
+     */
+    public TransactionDTO getPaymentStatus(String paymentId, Long currentUserId) {
+        TransactionDTO tx = mercadoPagoClient.getPaymentStatus(paymentId);
+        if (tx == null) return null;
+        if (currentUserId != null) {
+            Map<String, Object> metadata = mercadoPagoClient.getPaymentMetadata(paymentId);
+            if (metadata != null && metadata.containsKey("user_id")) {
+                Object uid = metadata.get("user_id");
+                Long metaUserId = uid instanceof Number ? ((Number) uid).longValue() : null;
+                if (metaUserId == null || !metaUserId.equals(currentUserId)) {
+                    log.warn("GET status: payment {} no pertenece al usuario {}", paymentId, currentUserId);
+                    return null;
+                }
+            }
+        }
+        return tx;
     }
 
     public boolean isConfigured() {

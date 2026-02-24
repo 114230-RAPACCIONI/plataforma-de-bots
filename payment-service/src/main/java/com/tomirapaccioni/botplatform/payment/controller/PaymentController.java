@@ -79,7 +79,8 @@ public class PaymentController {
     @GetMapping("/status/{paymentId}")
     @Operation(summary = "Estado de un pago")
     public ResponseEntity<TransactionDTO> getStatus(@PathVariable String paymentId) {
-        TransactionDTO tx = paymentService.getPaymentStatus(paymentId);
+        Long userId = SecurityUtils.getCurrentUserId();
+        TransactionDTO tx = paymentService.getPaymentStatus(paymentId, userId);
         if (tx == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(tx);
     }

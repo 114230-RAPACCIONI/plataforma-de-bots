@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>payment-service — Documentación técnica</title>
+  <style>
+    :root { --bg: #0f172a; --surface: #1e293b; --text: #e2e8f0; --muted: #94a3b8; --accent: #6366f1; --border: #334155; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; margin: 0; padding: 2rem; max-width: 900px; margin-left: auto; margin-right: auto; }
+    h1 { font-size: 1.75rem; border-bottom: 2px solid var(--accent); padding-bottom: 0.5rem; margin-top: 2rem; }
+    h1:first-of-type { margin-top: 0; }
+    h2 { font-size: 1.25rem; color: var(--accent); margin-top: 2rem; }
+    h3 { font-size: 1rem; margin-top: 1.25rem; }
+    p { margin: 0.5rem 0; color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.9rem; }
+    th, td { border: 1px solid var(--border); padding: 0.5rem 0.75rem; text-align: left; }
+    th { background: var(--surface); color: var(--text); font-weight: 600; }
+    tr:nth-child(even) { background: rgba(30,41,59,0.5); }
+    code { background: var(--surface); padding: 0.15rem 0.4rem; border-radius: 4px; font-size: 0.85em; }
+    pre { background: var(--surface); padding: 1rem; border-radius: 6px; overflow-x: auto; font-size: 0.85rem; border: 1px solid var(--border); }
+    ul { margin: 0.5rem 0; padding-left: 1.5rem; color: var(--muted); }
+    .badge { display: inline-block; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 600; }
+    .badge-public { background: #065f46; color: #a7f3d0; }
+    .badge-bearer { background: #4c1d95; color: #e9d5ff; }
+    .checklist { list-style: none; padding-left: 0; }
+    .checklist li { padding: 0.25rem 0; padding-left: 1.5rem; position: relative; color: var(--muted); }
+    .checklist li::before { content: "☑"; position: absolute; left: 0; color: #22c55e; }
+  </style>
+</head>
+<body>
+
+  <h1>payment-service</h1>
+  <p>Documentación técnica oficial — Bot Platform. Última actualización según estado production-ready.</p>
+
+  <h2>1. Overview</h2>
+  <h3>Responsabilidad</h3>
+  <p>Microservicio de <strong>pagos con Mercado Pago</strong>: crea suscripciones recurrentes (preapproval), recibe webhooks y callback de MP, y notifica a subscription-service cuando un pago se aprueba o falla. No persiste transacciones; consulta estado a la API de MP.</p>
+  <h3>Qué problema resuelve</h3>
+  <ul>
+    <li>Crear preferencias de pago (init_point) para que el usuario complete el checkout en Mercado Pago.</li>
+    <li>Recibir notificaciones de MP (webhook y callback) y derivar la actualización de suscripción al subscription-service.</li>
+    <li>Exponer el estado de un pago (solo si pertenece al usuario autenticado) vía GET /status/{paymentId}.</li>
+  </ul>
+  <h3>Qué NO hace</h3>
+  <ul>
+    <li>No gestiona usuarios ni identidad (obtiene email vía identity-service).</li>
+    <li>No persiste suscripciones ni planes (subscription-service).</li>
+    <li>No envía emails (subscription-service usa notification-service).</li>
+    <li>No almacena historial de transacciones en BD (opcional a futuro).</li>
+  </ul>
+
+  <h2>2. Arquitectura</h2>
+  <pre>
+┌─────────────────────────────────────────────────────────────────┐
+│  PaymentController (/api/payments/*)                            │
+│  create-preference (JWT), webhook (MP), callback, status (JWT)  │
+└───────────────────────────────┬─────────────────────────────────┘
+                                │
+┌───────────────────────────────▼─────────────────────────────────┐
+│  PaymentApplicationService (orquestación, validación, notif.)  │
+└───────────────────────────────┬─────────────────────────────────┘
+                                │
+┌───────────────────────────────▼─────────────────────────────────┐
+│  Domain: SubscriptionPlan (FREE, STARTER, PROFESSIONAL, ENTERPRISE) │
+│  Infrastructure: MercadoPagoClient, MercadoPagoWebhookValidator,   │
+│  IdentityClient, SubscriptionClient (con retry)                   │
+└─────────────────────────────────────────────────────────────────┘
+  </pre>
+  <h3>Dependencias externas</h3>
+  <ul>
+    <li><strong>Mercado Pago:</strong> API preapproval (crear, GET), API payments (GET). Webhook con validación HMAC (x-signature).</li>
+    <li><strong>identity-service:</strong> GET /api/auth/me con JWT para obtener email del usuario (crear preapproval).</li>
+    <li><strong>subscription-service:</strong> POST /api/internal/on-payment-approved, POST /api/internal/on-payment-failed (X-Internal-Key), con retry.</li>
+  </ul>
+  <h3>Eventos</h3>
+  <p>No publica ni consume colas. Integración vía REST (identity, subscription) y HTTP desde Mercado Pago (webhook/callback).</p>
+
+  <h2>3. Endpoints</h2>
+  <table>
+    <thead>
+      <tr><th>Método</th><th>URL</th><th>Descripción</th><th>Seguridad</th><th>Request / Response</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>POST</td><td>/api/payments/create-preference</td><td>Crear preferencia de suscripción MP</td><td><span class="badge badge-bearer">Bearer JWT</span></td><td>Query: plan (STARTER|PROFESSIONAL|ENTERPRISE), backUrl (opcional). Response: 200 { preference_url, plan, amount, currency } o 503 payment_not_configured</td></tr>
+      <tr><td>POST</td><td>/api/payments/webhook</td><td>Webhook Mercado Pago</td><td><span class="badge badge-public">Público</span></td><td>Body: payload MP. Headers: x-signature, x-request-id. Valida firma; procesa subscription_preapproval y payment; notifica a subscription. Response: 200 { status, message } o 401 si firma inválida</td></tr>
+      <tr><td>GET</td><td>/api/payments/callback</td><td>Callback tras checkout</td><td><span class="badge badge-public">Público</span></td><td>Query: status, payment_id, preapproval_id. Reprocesa notificación. Response: 200 { status, message }</td></tr>
+      <tr><td>GET</td><td>/api/payments/status/{paymentId}</td><td>Estado de un pago</td><td><span class="badge badge-bearer">Bearer JWT</span></td><td>Solo devuelve el pago si pertenece al usuario (metadata user_id en MP). Response: 200 TransactionDTO o 404</td></tr>
+    </tbody>
+  </table>
+
+  <h2>4. Modelo de datos</h2>
+  <p>El servicio es <strong>stateless</strong>; no tiene base de datos.</p>
+  <h3>Domain</h3>
+  <ul>
+    <li><strong>SubscriptionPlan</strong>: FREE, STARTER, PROFESSIONAL, ENTERPRISE (con getPrice() en ARS).</li>
+  </ul>
+  <h3>DTOs</h3>
+  <ul>
+    <li><strong>CreatePreferenceResult</strong>: preferenceUrl, plan, amount, currency.</li>
+    <li><strong>TransactionDTO</strong>: transactionId, status, amount, currency, description (y campos de fecha opcionales).</li>
+    <li><strong>MeResponseDTO</strong>: userId, email, name (alineado con identity /api/auth/me).</li>
+  </ul>
+
+  <h2>5. Flujos principales</h2>
+  <h3>Crear preferencia y redirigir a MP</h3>
+  <ol>
+    <li>Cliente autenticado llama POST /api/payments/create-preference?plan=STARTER&backUrl=... con JWT.</li>
+    <li>payment-service obtiene email del usuario vía identity GET /api/auth/me.</li>
+    <li>Crea preapproval en Mercado Pago (external_reference: user_{userId}_plan_{plan}, payer_email, back_url).</li>
+    <li>Devuelve preference_url (init_point); el front redirige al usuario a esa URL.</li>
+  </ol>
+  <h3>Webhook y notificación a subscription</h3>
+  <ol>
+    <li>MP envía POST /api/payments/webhook con payload (type, data.id) y headers x-signature, x-request-id.</li>
+    <li>Se valida la firma HMAC con mercadopago.webhook-secret (si no está configurado, se acepta en dev).</li>
+    <li>Si type=subscription_preapproval: se obtiene external_reference del preapproval en MP, se extrae userId y plan, se llama subscription-service POST /api/internal/on-payment-approved (con retry).</li>
+    <li>Si type=payment: se obtiene estado y metadata del pago en MP; si COMPLETED → on-payment-approved; si FAILED/REJECTED/CANCELLED → on-payment-failed (con retry).</li>
+  </ol>
+  <h3>GET /status y autorización</h3>
+  <p>Se consulta el pago en MP; si el usuario está autenticado, se valida que metadata.user_id coincida con el userId del JWT. Si no coincide o no hay metadata, se devuelve 404.</p>
+
+  <h2>6. Configuración requerida</h2>
+  <table>
+    <thead>
+      <tr><th>Variable</th><th>Descripción</th><th>Producción</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>SERVER_PORT</td><td>Puerto HTTP (default 8083)</td><td>Opcional</td></tr>
+      <tr><td>JWT_SECRET</td><td>Mismo valor que identity-service (validar JWT)</td><td>Obligatorio</td></tr>
+      <tr><td>IDENTITY_SERVICE_URL</td><td>URL de identity-service (GET /api/auth/me)</td><td>Obligatorio</td></tr>
+      <tr><td>SUBSCRIPTION_SERVICE_URL</td><td>URL de subscription-service (on-payment-approved/failed)</td><td>Obligatorio</td></tr>
+      <tr><td>INTERNAL_KEY</td><td>X-Internal-Key para llamadas a subscription</td><td>Obligatorio</td></tr>
+      <tr><td>MERCADOPAGO_ACCESS_TOKEN</td><td>Access Token de Mercado Pago</td><td>Obligatorio para pagos reales</td></tr>
+      <tr><td>MERCADOPAGO_WEBHOOK_SECRET</td><td>Secret para validar firma de webhooks</td><td>Obligatorio en prod</td></tr>
+      <tr><td>FRONTEND_BASE_URL</td><td>URL del frontend (back_url por defecto)</td><td>Recomendado</td></tr>
+      <tr><td>PAYMENT_SUBSCRIPTION_RETRY_MAX</td><td>Reintentos al notificar a subscription (default 3)</td><td>Opcional</td></tr>
+      <tr><td>PAYMENT_SUBSCRIPTION_RETRY_DELAY_MS</td><td>Delay entre reintentos (ms, default 1000)</td><td>Opcional</td></tr>
+      <tr><td>CORS_ALLOWED_ORIGINS</td><td>Orígenes permitidos</td><td>Obligatorio</td></tr>
+    </tbody>
+  </table>
+
+  <h2>7. Consideraciones técnicas</h2>
+  <ul>
+    <li><strong>Retry:</strong> SubscriptionClient reintenta hasta N veces (configurable) con delay al notificar on-payment-approved y on-payment-failed.</li>
+    <li><strong>Webhook:</strong> Validación HMAC (ts, v1 en x-signature). En producción configurar MERCADOPAGO_WEBHOOK_SECRET.</li>
+    <li><strong>Autorización GET /status:</strong> Solo se devuelve el pago si metadata.user_id en MP coincide con el usuario autenticado.</li>
+    <li><strong>Idempotencia:</strong> La garantía de no aplicar dos veces el mismo pago debe estar en subscription-service (p. ej. por externalPaymentId).</li>
+    <li><strong>Logging:</strong> Creación de preapproval, webhook (type, id), callback, notificaciones a subscription y errores.</li>
+  </ul>
+
+  <h2>8. Checklist Production Ready</h2>
+  <ul class="checklist">
+    <li>Create-preference con JWT; obtención de email vía identity; plan FREE rechazado.</li>
+    <li>Webhook con validación de firma; procesamiento subscription_preapproval y payment; notificación a subscription con retry.</li>
+    <li>Callback procesado; GET /status con autorización (solo pago del usuario).</li>
+    <li>MeResponseDTO alineado con identity (userId).</li>
+    <li>Variables de entorno documentadas; MERCADOPAGO_WEBHOOK_SECRET obligatorio en prod.</li>
+    <li>GlobalExceptionHandler; respuestas 401, 503, 400 coherentes.</li>
+    <li>Documentación: un único HTML por microservicio (este archivo).</li>
+  </ul>
+
+  <p style="margin-top: 2rem; font-size: 0.85rem; color: var(--muted);">Documentación legacy: <a href="../AUDITORIA_PAYMENT_SERVICE.md" style="color: var(--accent);">AUDITORIA_PAYMENT_SERVICE.md</a>.</p>
+
+</body>
+</html>

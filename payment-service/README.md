@@ -2,12 +2,14 @@
 
 Microservicio de **pagos con Mercado Pago** para Bot Platform. Crea suscripciones recurrentes (preapproval), recibe webhooks y notifica al monolito (o subscription-service) cuando un pago es aprobado o falla.
 
+**Documentación técnica oficial:** [docs/payment-service.html](docs/payment-service.html) (overview, arquitectura, endpoints, configuración, flujos, checklist production-ready).
+
 ## Comportamiento
 
 - **Crear preferencia:** `POST /api/payments/create-preference?plan=STARTER|PROFESSIONAL|ENTERPRISE&backUrl=...` con JWT. Obtiene el email del usuario vía identity-service (`GET /api/auth/me`) y crea la preapproval en Mercado Pago. Devuelve `preference_url` (init_point) para redirigir al usuario.
 - **Webhook:** `POST /api/payments/webhook` (Mercado Pago envía aquí). Valida firma con `mercadopago.webhook-secret`, procesa `subscription_preapproval` y `payment`, y llama al monolito `POST /api/internal/on-payment-approved` o `on-payment-failed` con `X-Internal-Key`.
 - **Callback:** `GET /api/payments/callback?preapproval_id=...&payment_id=...` para procesar retorno del usuario.
-- **Estado:** `GET /api/payments/status/{paymentId}` con JWT.
+- **Estado:** `GET /api/payments/status/{paymentId}` con JWT. Solo devuelve el pago si pertenece al usuario (metadata user_id en MP). Notificación a subscription con reintentos configurables.
 
 ## Cómo correr
 
@@ -27,9 +29,11 @@ mvn spring-boot:run
 | `app.subscription.url` | URL del monolito o subscription-service (para on-payment-approved / on-payment-failed). |
 | `app.internal.key` | Clave enviada en header `X-Internal-Key` al llamar al monolito. Debe coincidir con `app.internal.key` del monolito. |
 | `mercadopago.access-token` | Access Token de Mercado Pago. |
-| `mercadopago.webhook-secret` | Secret para validar webhooks (opcional en desarrollo). |
+| `mercadopago.webhook-secret` | Secret para validar webhooks (obligatorio en producción). |
 | `app.frontend.base-url` | URL del frontend para `back_url` por defecto. |
 | `jwt.secret` | Mismo valor que identity-service y monolito para validar JWT. |
+| `PAYMENT_SUBSCRIPTION_RETRY_MAX` | Reintentos al notificar a subscription (default 3). |
+| `PAYMENT_SUBSCRIPTION_RETRY_DELAY_MS` | Delay entre reintentos en ms (default 1000). |
 
 ## Integración
 

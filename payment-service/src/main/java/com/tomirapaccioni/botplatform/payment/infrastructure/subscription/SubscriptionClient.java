@@ -29,30 +29,26 @@ public class SubscriptionClient {
     @Value("${app.internal.key:}")
     private String internalKey;
 
+    @Value("${app.payment.subscription-retry-max:3}")
+    private int retryMax = 3;
+
+    @Value("${app.payment.subscription-retry-delay-ms:1000}")
+    private long retryDelayMs = 1000;
+
     public boolean onPaymentApproved(Long userId, SubscriptionPlan plan, String externalPaymentId) {
         if (subscriptionUrl == null || subscriptionUrl.isBlank()) {
             log.warn("app.subscription.url no configurado");
             return false;
         }
         String url = subscriptionUrl.trim().replaceAll("/$", "") + "/api/internal/on-payment-approved";
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        if (internalKey != null && !internalKey.isBlank()) {
-            headers.set("X-Internal-Key", internalKey);
-        }
         Map<String, Object> body = Map.of(
                 "userId", userId,
                 "plan", plan.name(),
                 "externalPaymentId", externalPaymentId != null ? externalPaymentId : ""
         );
-        try {
-            restTemplate.exchange(url, HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
-            log.info("Notificado pago aprobado: userId={}, plan={}", userId, plan);
-            return true;
-        } catch (Exception e) {
-            log.error("Error notificando pago aprobado a {}: {}", url, e.getMessage(), e);
-            return false;
-        }
+        boolean ok = postWithRetry(url, body, "pago aprobado", userId, plan.name());
+        if (ok) log.info("Notificado pago aprobado: userId={}, plan={}", userId, plan);
+        return ok;
     }
 
     public boolean onPaymentFailed(Long userId, String externalPaymentId) {
@@ -61,22 +57,42 @@ public class SubscriptionClient {
             return false;
         }
         String url = subscriptionUrl.trim().replaceAll("/$", "") + "/api/internal/on-payment-failed";
+        Map<String, Object> body = Map.of(
+                "userId", userId,
+                "externalPaymentId", externalPaymentId != null ? externalPaymentId : ""
+        );
+        boolean ok = postWithRetry(url, body, "pago fallido", userId, null);
+        if (ok) log.info("Notificado pago fallido: userId={}", userId);
+        return ok;
+    }
+
+    private boolean postWithRetry(String url, Map<String, Object> body, String desc, Long userId, String plan) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         if (internalKey != null && !internalKey.isBlank()) {
             headers.set("X-Internal-Key", internalKey);
         }
-        Map<String, Object> body = Map.of(
-                "userId", userId,
-                "externalPaymentId", externalPaymentId != null ? externalPaymentId : ""
-        );
-        try {
-            restTemplate.exchange(url, HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
-            log.info("Notificado pago fallido: userId={}", userId);
-            return true;
-        } catch (Exception e) {
-            log.error("Error notificando pago fallido a {}: {}", url, e.getMessage(), e);
-            return false;
+        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(body, headers);
+        for (int attempt = 1; attempt <= retryMax; attempt++) {
+            try {
+                restTemplate.exchange(url, HttpMethod.POST, entity, Map.class);
+                return true;
+            } catch (Exception e) {
+                log.warn("Intento {}/{} notificación {} a {}: {}", attempt, retryMax, desc, url, e.getMessage());
+                if (attempt < retryMax) {
+                    try {
+                        Thread.sleep(retryDelayMs);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        log.error("Retry interrumpido");
+                        return false;
+                    }
+                } else {
+                    log.error("Error notificando {} a {} tras {} intentos: {}", desc, url, retryMax, e.getMessage(), e);
+                    return false;
+                }
+            }
         }
+        return false;
     }
 }
