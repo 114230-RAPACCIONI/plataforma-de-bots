@@ -1,6 +1,6 @@
 # bot-catalog-service
 
-Microservicio de **catálogo de bots** para Bot Platform. Gestiona el CRUD de bots y su configuración (Bot, BotConfig) por usuario.
+Microservicio de **catálogo de bots** para Bot Platform. Gestiona el CRUD de bots y su configuración (Bot, BotConfig) por usuario. Documentación técnica: [docs/bot-catalog-service.html](docs/bot-catalog-service.html).
 
 ## Comportamiento
 
