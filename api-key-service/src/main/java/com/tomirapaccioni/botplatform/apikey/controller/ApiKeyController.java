@@ -1,5 +1,6 @@
 package com.tomirapaccioni.botplatform.apikey.controller;
 
+import com.tomirapaccioni.botplatform.apikey.application.dto.ApiKeyResponseDTO;
 import com.tomirapaccioni.botplatform.apikey.application.dto.CreateApiKeyRequestDTO;
 import com.tomirapaccioni.botplatform.apikey.application.dto.CreateApiKeyResponseDTO;
 import com.tomirapaccioni.botplatform.apikey.application.service.ApiKeyApplicationService;
@@ -26,18 +27,22 @@ public class ApiKeyController {
 
     @GetMapping
     @Operation(summary = "Listar API Keys")
-    public ResponseEntity<List<ApiKey>> getMyApiKeys() {
+    public ResponseEntity<List<ApiKeyResponseDTO>> getMyApiKeys() {
         Long userId = SecurityUtils.getCurrentUserId();
         if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        return ResponseEntity.ok(service.getUserApiKeys(userId));
+        List<ApiKeyResponseDTO> list = service.getUserApiKeys(userId).stream()
+                .map(ApiKeyResponseDTO::from)
+                .toList();
+        return ResponseEntity.ok(list);
     }
 
     @GetMapping("/{keyId}")
     @Operation(summary = "Obtener API Key por ID")
-    public ResponseEntity<ApiKey> getMyApiKey(@PathVariable Long keyId) {
+    public ResponseEntity<ApiKeyResponseDTO> getMyApiKey(@PathVariable Long keyId) {
         Long userId = SecurityUtils.getCurrentUserId();
         if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         return service.getApiKeyById(keyId, userId)
+                .map(ApiKeyResponseDTO::from)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -86,6 +91,7 @@ public class ApiKeyController {
         Boolean active = body != null ? body.get("active") : null;
         if (active == null) return ResponseEntity.badRequest().body(Map.of("error", "El campo 'active' es requerido"));
         return service.setApiKeyActive(keyId, userId, active)
+                .map(ApiKeyResponseDTO::from)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }

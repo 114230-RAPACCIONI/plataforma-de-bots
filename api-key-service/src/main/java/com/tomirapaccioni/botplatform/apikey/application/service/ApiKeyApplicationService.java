@@ -6,7 +6,6 @@ import com.tomirapaccioni.botplatform.apikey.domain.ApiKey;
 import com.tomirapaccioni.botplatform.apikey.infrastructure.persistence.ApiKeyRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,7 +22,7 @@ public class ApiKeyApplicationService {
 
     private static final String API_KEY_PREFIX = "bp_";
     private final ApiKeyRepository apiKeyRepository;
-    private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(10);
+    private final PasswordEncoder passwordEncoder;
 
     @Transactional
     public CreateApiKeyResponseDTO createApiKey(Long userId, String botId, String name) {

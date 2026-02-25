@@ -1,6 +1,6 @@
 # api-key-service
 
-Microservicio de **API Keys** para Bot Platform. Gestiona la creación, listado, validación, regeneración y activación/desactivación de API Keys por usuario (y por bot).
+Microservicio de **API Keys** para Bot Platform. Gestiona la creación, listado, validación, regeneración y activación/desactivación de API Keys por usuario (y por bot). Documentación técnica: [docs/api-key-service.html](docs/api-key-service.html).
 
 ## Comportamiento
 
