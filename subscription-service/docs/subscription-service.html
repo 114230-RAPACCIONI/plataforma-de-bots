@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>subscription-service — Documentación técnica</title>
+  <style>
+    :root { --bg: #0f172a; --surface: #1e293b; --text: #e2e8f0; --muted: #94a3b8; --accent: #6366f1; --border: #334155; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; margin: 0; padding: 2rem; max-width: 900px; margin-left: auto; margin-right: auto; }
+    h1 { font-size: 1.75rem; border-bottom: 2px solid var(--accent); padding-bottom: 0.5rem; margin-top: 2rem; }
+    h1:first-of-type { margin-top: 0; }
+    h2 { font-size: 1.25rem; color: var(--accent); margin-top: 2rem; }
+    h3 { font-size: 1rem; margin-top: 1.25rem; }
+    p { margin: 0.5rem 0; color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.9rem; }
+    th, td { border: 1px solid var(--border); padding: 0.5rem 0.75rem; text-align: left; }
+    th { background: var(--surface); color: var(--text); font-weight: 600; }
+    tr:nth-child(even) { background: rgba(30,41,59,0.5); }
+    code { background: var(--surface); padding: 0.15rem 0.4rem; border-radius: 4px; font-size: 0.85em; }
+    pre { background: var(--surface); padding: 1rem; border-radius: 6px; overflow-x: auto; font-size: 0.85rem; border: 1px solid var(--border); }
+    ul { margin: 0.5rem 0; padding-left: 1.5rem; color: var(--muted); }
+    .badge { display: inline-block; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 600; }
+    .badge-public { background: #065f46; color: #a7f3d0; }
+    .badge-bearer { background: #4c1d95; color: #e9d5ff; }
+    .badge-internal { background: #1e3a8a; color: #bfdbfe; }
+    .checklist { list-style: none; padding-left: 0; }
+    .checklist li { padding: 0.25rem 0; padding-left: 1.5rem; position: relative; color: var(--muted); }
+    .checklist li::before { content: "☑"; position: absolute; left: 0; color: #22c55e; }
+  </style>
+</head>
+<body>
+
+  <h1>subscription-service</h1>
+  <p>Documentación técnica oficial — Bot Platform. Última actualización según estado production-ready.</p>
+
+  <h2>1. Overview</h2>
+  <h3>Responsabilidad</h3>
+  <p>Microservicio de <strong>suscripciones y uso de mensajes</strong>: planes (FREE, STARTER, PROFESSIONAL, ENTERPRISE), una suscripción activa por usuario, límites de bots y mensajes por mes, y notificaciones por email (suscripción activada, pago fallido, límite 80%/100%) vía notification-service.</p>
+  <h3>Qué problema resuelve</h3>
+  <ul>
+    <li>Centralizar suscripción por usuario (trial, activa, cancelada, vencida) y external_subscription_id (p. ej. preapproval_id de Mercado Pago).</li>
+    <li>Recibir callbacks de payment-service (on-payment-approved, on-payment-failed) y crear suscripción inicial (create-initial) tras registro.</li>
+    <li>Exponer planes, suscripción actual, uso de mensajes y límites para el dashboard y para el runtime (can-create-bot, can-process-message, record-message).</li>
+    <li>Notificar por email al activar suscripción, al fallar un pago y al alcanzar 80% o 100% del límite de mensajes.</li>
+  </ul>
+  <h3>Qué NO hace</h3>
+  <ul>
+    <li>No procesa pagos (payment-service); solo recibe el resultado vía API interna.</li>
+    <li>No envía emails directamente (delega en notification-service).</li>
+    <li>No gestiona identidad (obtiene email/nombre de identity-service para notificaciones).</li>
+    <li>No gestiona bots ni API keys (bot-catalog, api-key-service).</li>
+  </ul>
+
+  <h2>2. Arquitectura</h2>
+  <pre>
+┌─────────────────────────────────────────────────────────────────┐
+│  SubscriptionController (/api/subscriptions/*)                   │
+│  InternalController (/api/internal/*)                            │
+└───────────────────────────────┬─────────────────────────────────┘
+                                │
+┌───────────────────────────────▼─────────────────────────────────┐
+│  SubscriptionApplicationService (orquestación, límites, notif.)  │
+└───────────────────────────────┬─────────────────────────────────┘
+                                │
+┌───────────────────────────────▼─────────────────────────────────┐
+│  Domain: Subscription, Usage, SubscriptionPlan, SubscriptionStatus │
+│  SubscriptionRepository, UsageRepository                         │
+│  IdentityClient, NotificationClient                              │
+└─────────────────────────────────────────────────────────────────┘
+  </pre>
+  <h3>Dependencias externas</h3>
+  <ul>
+    <li><strong>identity-service:</strong> GET /api/internal/users/{userId} (X-Internal-Key) para obtener email y nombre al enviar notificaciones.</li>
+    <li><strong>notification-service:</strong> POST /api/notifications/subscription-activated, payment-failed, message-limit (X-Internal-Key).</li>
+  </ul>
+  <h3>Eventos</h3>
+  <p>No publica colas. Integración vía REST: recibe llamadas de payment-service y del monolito/dashboard; llama a identity y notification.</p>
+
+  <h2>3. Endpoints</h2>
+  <table>
+    <thead>
+      <tr><th>Método</th><th>URL</th><th>Descripción</th><th>Seguridad</th><th>Request / Response</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>GET</td><td>/api/subscriptions/plans</td><td>Planes disponibles</td><td><span class="badge badge-public">Público</span></td><td>Response: 200 [FREE, STARTER, PROFESSIONAL, ENTERPRISE]</td></tr>
+      <tr><td>GET</td><td>/api/subscriptions/current</td><td>Suscripción actual del usuario</td><td><span class="badge badge-bearer">JWT</span></td><td>Response: 200 Subscription o 404</td></tr>
+      <tr><td>POST</td><td>/api/subscriptions/subscribe</td><td>Suscribirse a un plan</td><td><span class="badge badge-bearer">JWT</span></td><td>Body: { plan }. Response: 200 Subscription</td></tr>
+      <tr><td>POST</td><td>/api/subscriptions/upgrade</td><td>Cambiar de plan</td><td><span class="badge badge-bearer">JWT</span></td><td>Body: { plan }. Response: 200 Subscription</td></tr>
+      <tr><td>POST</td><td>/api/subscriptions/cancel</td><td>Cancelar suscripción</td><td><span class="badge badge-bearer">JWT</span></td><td>Response: 200 Subscription</td></tr>
+      <tr><td>GET</td><td>/api/subscriptions/active</td><td>Suscripción activa (runtime)</td><td><span class="badge badge-bearer">JWT o X-Internal-Key + X-User-Id</span></td><td>Query: userId (opcional). Response: 200 Subscription o 404</td></tr>
+      <tr><td>GET</td><td>/api/subscriptions/can-create-bot</td><td>¿Puede crear otro bot?</td><td><span class="badge badge-bearer">JWT o X-Internal-Key + X-User-Id</span></td><td>Query: userId?, currentCount. Response: 200 { allowed }</td></tr>
+      <tr><td>GET</td><td>/api/subscriptions/can-process-message</td><td>¿Puede procesar mensaje?</td><td><span class="badge badge-bearer">JWT o X-Internal-Key + X-User-Id</span></td><td>Query: userId?. Response: 200 { allowed }</td></tr>
+      <tr><td>POST</td><td>/api/subscriptions/record-message</td><td>Registrar un mensaje</td><td><span class="badge badge-bearer">JWT o X-Internal-Key + X-User-Id</span></td><td>Query o body: userId. Response: 200 { messageCount, periodYear, periodMonth }</td></tr>
+      <tr><td>GET</td><td>/api/subscriptions/usage</td><td>Uso de mensajes del periodo</td><td><span class="badge badge-bearer">JWT o X-Internal-Key + X-User-Id</span></td><td>Query: userId?. Response: 200 { currentCount, usagePercentage, plan?, messageLimit? }</td></tr>
+      <tr><td>POST</td><td>/api/internal/on-payment-approved</td><td>Pago aprobado (payment-service)</td><td><span class="badge badge-internal">X-Internal-Key</span></td><td>Body: userId, plan, externalPaymentId. Idempotente por externalPaymentId. Response: 200 { status, subscriptionId }</td></tr>
+      <tr><td>POST</td><td>/api/internal/on-payment-failed</td><td>Pago fallido</td><td><span class="badge badge-internal">X-Internal-Key</span></td><td>Body: userId, externalPaymentId. Marca PAST_DUE y envía email. Response: 200 { status }</td></tr>
+      <tr><td>POST</td><td>/api/internal/create-initial</td><td>Suscripción inicial tras registro</td><td><span class="badge badge-internal">X-Internal-Key</span></td><td>Body: { userId }. Crea FREE+TRIAL 14 días. Response: 200 { status, subscriptionId }</td></tr>
+    </tbody>
+  </table>
+
+  <h2>4. Modelo de datos</h2>
+  <h3>Entidades</h3>
+  <ul>
+    <li><strong>Subscription</strong>: id, userId, plan, status, startDate, endDate, nextBillingDate, externalSubscriptionId, createdAt, updatedAt. Índices: user_id, status. Métodos: isActive(), isExpired().</li>
+    <li><strong>Usage</strong>: id, userId, periodYear, periodMonth, messageCount, createdAt, updatedAt. Índice único (user_id, period_year, period_month).</li>
+  </ul>
+  <h3>Enums</h3>
+  <ul>
+    <li><strong>SubscriptionPlan</strong>: FREE, STARTER, PROFESSIONAL, ENTERPRISE (getPrice(), getBotLimit(), getMessageLimit()).</li>
+    <li><strong>SubscriptionStatus</strong>: TRIAL, ACTIVE, PAST_DUE, CANCELLED, EXPIRED.</li>
+  </ul>
+
+  <h2>5. Flujos principales</h2>
+  <h3>Crear suscripción inicial</h3>
+  <p>identity-service (o BFF) llama POST /api/internal/create-initial con { userId }. Se crea Subscription FREE, status TRIAL, 14 días. Si ya existe suscripción para ese usuario, se devuelve la existente.</p>
+  <h3>Pago aprobado (payment-service)</h3>
+  <p>POST /api/internal/on-payment-approved con userId, plan, externalPaymentId. Si ya existe suscripción con el mismo externalSubscriptionId y plan ACTIVE, se devuelve sin reenviar email (idempotencia). Si no, se actualiza o crea suscripción ACTIVE y se envía email subscription-activated vía notification-service.</p>
+  <h3>Pago fallido</h3>
+  <p>POST /api/internal/on-payment-failed con userId, externalPaymentId. Se marca suscripción como PAST_DUE y se envía email payment-failed.</p>
+  <h3>Uso de mensajes y límites</h3>
+  <p>record-message incrementa messageCount del periodo (año/mes). checkAndNotifyLimits envía message-limit al alcanzar 80% o 100% (una vez por cada umbral). can-create-bot y can-process-message consultan límites del plan activo.</p>
+
+  <h2>6. Configuración requerida</h2>
+  <table>
+    <thead>
+      <tr><th>Variable</th><th>Descripción</th><th>Producción</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>SERVER_PORT</td><td>Puerto HTTP (default 8084)</td><td>Opcional</td></tr>
+      <tr><td>JWT_SECRET</td><td>Mismo que identity (validar JWT)</td><td>Obligatorio</td></tr>
+      <tr><td>IDENTITY_SERVICE_URL</td><td>URL identity-service (GET /api/internal/users/{id})</td><td>Obligatorio para notificaciones</td></tr>
+      <tr><td>NOTIFICATION_SERVICE_URL</td><td>URL notification-service</td><td>Obligatorio para emails</td></tr>
+      <tr><td>INTERNAL_KEY</td><td>X-Internal-Key (payment-service, identity, BFF)</td><td>Obligatorio</td></tr>
+      <tr><td>FRONTEND_BASE_URL</td><td>Enlaces en emails (dashboard, subscription)</td><td>Recomendado</td></tr>
+      <tr><td>SPRING_DATASOURCE_*</td><td>BD (H2 dev; PostgreSQL prod)</td><td>Obligatorio en prod</td></tr>
+      <tr><td>CORS_ALLOWED_ORIGINS</td><td>Orígenes permitidos</td><td>Obligatorio</td></tr>
+    </tbody>
+  </table>
+
+  <h2>7. Consideraciones técnicas</h2>
+  <ul>
+    <li><strong>Idempotencia:</strong> on-payment-approved evita duplicar efecto si la suscripción ya tiene el mismo externalSubscriptionId y plan ACTIVE.</li>
+    <li><strong>Autenticación:</strong> /api/internal/** validado por X-Internal-Key. Rutas /api/subscriptions/* aceptan JWT o X-Internal-Key + X-User-Id (InternalKeyAuthenticationFilter).</li>
+    <li><strong>Notificaciones:</strong> NotificationClient sin retry; si notification-service falla, se loguea. Opcional a futuro: retry.</li>
+    <li><strong>Límites:</strong> FREE 1 bot/100 msg; STARTER 3/1000; PROFESSIONAL 10/10000; ENTERPRISE ilimitado (-1).</li>
+  </ul>
+
+  <h2>8. Checklist Production Ready</h2>
+  <ul class="checklist">
+    <li>Persistencia: Subscription, Usage; índices y único (user_id, period_year, period_month).</li>
+    <li>Planes y límites coherentes con payment-service y dashboard.</li>
+    <li>on-payment-approved idempotente por externalPaymentId.</li>
+    <li>create-initial, on-payment-failed, subscribe, upgrade, cancel documentados y estables.</li>
+    <li>record-message y notificación 80%/100% de límite; can-create-bot, can-process-message.</li>
+    <li>Seguridad: INTERNAL_KEY en prod; JWT e X-Internal-Key + X-User-Id para rutas de runtime.</li>
+    <li>GlobalExceptionHandler; variables de entorno documentadas.</li>
+    <li>Documentación: un único HTML por microservicio (este archivo).</li>
+  </ul>
+
+</body>
+</html>

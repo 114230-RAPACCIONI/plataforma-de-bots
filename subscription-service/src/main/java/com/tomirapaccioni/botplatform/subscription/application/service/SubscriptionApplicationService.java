@@ -162,6 +162,11 @@ public class SubscriptionApplicationService {
         Subscription sub;
         if (existingOpt.isPresent()) {
             sub = existingOpt.get();
+            if (externalPaymentId != null && externalPaymentId.equals(sub.getExternalSubscriptionId())
+                    && sub.getPlan() == plan && sub.getStatus() == SubscriptionStatus.ACTIVE) {
+                log.debug("Idempotencia: mismo pago ya aplicado userId={} externalId={}", userId, externalPaymentId);
+                return sub;
+            }
             sub.setPlan(plan);
             sub.setStatus(SubscriptionStatus.ACTIVE);
             sub.setStartDate(now);

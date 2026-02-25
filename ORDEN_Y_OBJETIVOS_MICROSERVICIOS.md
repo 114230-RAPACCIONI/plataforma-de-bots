@@ -50,6 +50,8 @@ Para **cada** microservicio hacer (en este orden):
    - Marcar ítems del checklist hechos.
    - Solo entonces pasar al **siguiente** microservicio de la tabla.
 
+7. **Verificación de rutas:** Tras cerrar el micro, comprobar que lo que llama el dashboard (paths, métodos, query/body) coincida con el gateway y con los endpoints del microservicio.
+
 ---
 
 ## Estado actual

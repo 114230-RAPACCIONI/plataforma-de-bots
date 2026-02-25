@@ -2,6 +2,8 @@
 
 Microservicio de **suscripciones y uso de mensajes** para Bot Platform. Gestiona planes, suscripción por usuario, límites (bots, mensajes/mes) y notificaciones por email (suscripción activada, pago fallido, límite 80%/100%).
 
+**Documentación técnica oficial:** [docs/subscription-service.html](docs/subscription-service.html) (overview, arquitectura, endpoints, modelo de datos, flujos, configuración, checklist production-ready).
+
 ## Comportamiento
 
 - **Planes:** FREE, STARTER, PROFESSIONAL, ENTERPRISE (mismos límites y precios que el monolito).
