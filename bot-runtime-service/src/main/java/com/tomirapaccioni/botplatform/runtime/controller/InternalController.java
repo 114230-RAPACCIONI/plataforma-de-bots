@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Endpoints internos (X-Internal-Key + X-User-Id) para analytics-service.
@@ -29,10 +30,10 @@ public class InternalController {
 
     @GetMapping("/conversations")
     @Operation(summary = "Resúmenes de conversaciones del usuario")
-    public ResponseEntity<List<ConversationSummaryDTO>> getConversations() {
+    public ResponseEntity<?> getConversations() {
         Long userId = SecurityUtils.getCurrentUserId();
         if (userId == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "UNAUTHORIZED", "message", "X-User-Id required"));
         }
         List<ConversationSummaryDTO> list = messageService.getConversationSummariesByUserId(String.valueOf(userId));
         return ResponseEntity.ok(list);

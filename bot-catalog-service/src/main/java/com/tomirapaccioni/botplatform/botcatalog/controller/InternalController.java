@@ -6,6 +6,7 @@ import com.tomirapaccioni.botplatform.botcatalog.domain.BotConfig;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -29,31 +30,31 @@ public class InternalController {
     }
 
     @GetMapping("/bots/{botId}")
-    public ResponseEntity<Bot> getBot(@PathVariable String botId, @RequestHeader(value = "X-Internal-Key", required = false) String key) {
-        if (!isInternalRequest(key)) return ResponseEntity.status(401).build();
+    public ResponseEntity<?> getBot(@PathVariable String botId, @RequestHeader(value = "X-Internal-Key", required = false) String key) {
+        if (!isInternalRequest(key)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Missing or invalid X-Internal-Key"));
         return botCatalogService.getBotById(botId)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/bots/{botId}/active")
-    public ResponseEntity<Map<String, Boolean>> isBotActive(@PathVariable String botId, @RequestHeader(value = "X-Internal-Key", required = false) String key) {
-        if (!isInternalRequest(key)) return ResponseEntity.status(401).build();
+    public ResponseEntity<?> isBotActive(@PathVariable String botId, @RequestHeader(value = "X-Internal-Key", required = false) String key) {
+        if (!isInternalRequest(key)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Missing or invalid X-Internal-Key"));
         boolean active = botCatalogService.isBotActive(botId);
         return ResponseEntity.ok(Map.of("active", active));
     }
 
     @GetMapping("/bots/{botId}/config")
-    public ResponseEntity<BotConfig> getBotConfig(@PathVariable String botId, @RequestHeader(value = "X-Internal-Key", required = false) String key) {
-        if (!isInternalRequest(key)) return ResponseEntity.status(401).build();
+    public ResponseEntity<?> getBotConfig(@PathVariable String botId, @RequestHeader(value = "X-Internal-Key", required = false) String key) {
+        if (!isInternalRequest(key)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Missing or invalid X-Internal-Key"));
         return botCatalogService.getBotConfig(botId)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/bots/by-user/{userId}")
-    public ResponseEntity<List<Bot>> getBotsByUserId(@PathVariable Long userId, @RequestHeader(value = "X-Internal-Key", required = false) String key) {
-        if (!isInternalRequest(key)) return ResponseEntity.status(401).build();
+    public ResponseEntity<?> getBotsByUserId(@PathVariable Long userId, @RequestHeader(value = "X-Internal-Key", required = false) String key) {
+        if (!isInternalRequest(key)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Missing or invalid X-Internal-Key"));
         return ResponseEntity.ok(botCatalogService.getBotsByUserId(userId));
     }
 }

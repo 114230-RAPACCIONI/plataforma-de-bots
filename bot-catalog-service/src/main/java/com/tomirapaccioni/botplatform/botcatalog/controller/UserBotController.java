@@ -47,19 +47,10 @@ public class UserBotController {
     public ResponseEntity<?> createMyBot(@Valid @RequestBody CreateBotDTO dto) {
         Long userId = SecurityUtils.getCurrentUserId();
         if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        try {
-            Bot created = botCatalogService.createBotForUser(
-                    userId, dto.getId(), dto.getName(), dto.getType(),
-                    dto.getDescription(), dto.getActive(), dto.getConfig());
-            return ResponseEntity.status(HttpStatus.CREATED).body(created);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
-        } catch (IllegalStateException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", "Error al crear bot: " + e.getMessage()));
-        }
+        Bot created = botCatalogService.createBotForUser(
+                userId, dto.getId(), dto.getName(), dto.getType(),
+                dto.getDescription(), dto.getActive(), dto.getConfig());
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     @PutMapping("/{botId}")
@@ -67,15 +58,10 @@ public class UserBotController {
     public ResponseEntity<?> updateMyBot(@PathVariable String botId, @Valid @RequestBody UpdateBotDTO dto) {
         Long userId = SecurityUtils.getCurrentUserId();
         if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        try {
-            return botCatalogService.updateBotForUser(botId, userId, dto.getName(), dto.getType(),
-                            dto.getDescription(), dto.getActive(), dto.getConfig())
-                    .map(ResponseEntity::ok)
-                    .orElse(ResponseEntity.notFound().build());
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", "Error al actualizar bot: " + e.getMessage()));
-        }
+        return botCatalogService.updateBotForUser(botId, userId, dto.getName(), dto.getType(),
+                        dto.getDescription(), dto.getActive(), dto.getConfig())
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
     }
 
     @DeleteMapping("/{botId}")

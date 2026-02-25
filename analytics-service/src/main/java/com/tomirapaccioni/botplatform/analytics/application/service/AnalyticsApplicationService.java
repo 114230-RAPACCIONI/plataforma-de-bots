@@ -54,6 +54,9 @@ public class AnalyticsApplicationService {
         if (userId == null) {
             throw new IllegalStateException("No se encontró usuario autenticado");
         }
+        if (botId == null || botId.isBlank() || botId.length() > 100) {
+            throw new IllegalArgumentException("Bot no encontrado o no pertenece al usuario");
+        }
 
         Map<String, Object> bot = botCatalogClient.getBotById(botId, authorizationHeader);
         if (bot == null) {

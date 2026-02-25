@@ -21,10 +21,11 @@ El frontend (dashboard) usa una sola base URL: **`http://localhost:8080`**. Toda
 | `/api/user/api-keys/**` (CRUD de API keys) | **api-key-service** (8085) |
 | `/api/bot/message`, `/api/bot/health` | **bot-runtime-service** (8087) |
 | `/api/analytics/**` (usage, bot/:id, conversations) | **analytics-service** (8088) |
-| `/api/internal/on-user-registered` | **identity-service** (8081); suscripción inicial + email verificación (sin monolito) |
-| `/api/internal/**` (resto) | Monolito (8090, perfil `with-monolith`) |
+| `/api/internal/on-user-registered` | **identity-service** (8081) |
+| `/api/internal/validate` | **api-key-service** (8085) |
+| `/api/internal/bots/**` | **bot-catalog-service** (8086) |
 
-Ver **`api-gateway/README.md`** para rutas y configuración.
+El resto de `/api/internal/*` sin ruta específica no tiene backend (404). Ver **`api-gateway/README.md`**.
 
 ## Servicios
 
@@ -48,9 +49,8 @@ Prioridad sugerida:
 
 | Prioridad | Tarea | Descripción |
 |-----------|--------|-------------|
-| **Alta** | **Prescindir del monolito en el flujo normal** | Hoy `/api/internal/on-user-registered` y `/api/analytics/**` van al monolito (perfil `with-monolith`). Para no depender del monolito: mover *on-user-registered* a identity + subscription + notification (crear suscripción inicial y enviar email de verificación desde los microservicios). |
 | **Alta** | **Checklist pre-producción** | Ver sección Producción más abajo: `JWT_SECRET`, `INTERNAL_KEY`, PostgreSQL, CORS, Mercado Pago, OpenAI, SMTP. Todos los servicios con `/api/internal/*` ya exigen `X-Internal-Key` cuando `INTERNAL_KEY` está definida. |
-| **Media** | **Analytics en microservicio** | ✅ **Hecho:** analytics-service (8088) agregador; gateway enruta `/api/analytics/**` aquí. |
+| **Media** | **Analytics en microservicio** | ✅ **Hecho:** analytics-service (8088) agregador; gateway enruta `/api/analytics/**` aquí. Monolito eliminado; todo pasa por microservicios. |
 | **Media** | **Frontend: UX y robustez** | ✅ **Hecho:** NotificationService + toasts, LoadingSpinner, getErrorMessage en componentes; mejoras en `error.utils.ts`. |
 | **Baja** | **Resiliencia** | Circuit breaker en bot-runtime hacia subscription/catalog; timeouts en todos los RestTemplate (ver `REPORTE_AUDITORIA_MICROSERVICIOS.md`). |
 | **Baja** | **Dashboard en Docker** | Incluir el front en `docker-compose` (build Angular + nginx) para tener un único comando de arranque. |
@@ -67,7 +67,7 @@ Prioridad sugerida:
 La forma más simple de tener todo corriendo es con Docker Compose:
 
 ```bash
-# Construir imágenes y levantar gateway + 7 microservicios
+# Construir imágenes y levantar gateway + microservicios
 docker compose up -d --build
 
 # Ver estado y logs
@@ -75,11 +75,7 @@ docker compose ps
 docker compose logs -f
 ```
 
-El **gateway** queda en **8080** (punto de entrada para el frontend). Los microservicios en 8081–8087. Para incluir también el monolito (analytics, `/api/internal/on-user-registered`) en el puerto 8090:
-
-```bash
-docker compose --profile with-monolith up -d --build
-``` Las URLs entre servicios se resuelven por nombre de contenedor (identity-service, subscription-service, etc.). Para desarrollo local se usan valores por defecto de JWT e internal key; para producción conviene definir un archivo `.env` (ver `env.example` y `.env.docker.example`). El gateway inyecta `X-Internal-Key` en todas las peticiones; los servicios con `/api/internal/*` la exigen cuando `INTERNAL_KEY` está definida.
+El **gateway** queda en **8080** (punto de entrada para el frontend). Los microservicios en 8081–8088. Las URLs entre servicios se resuelven por nombre de contenedor (identity-service, subscription-service, etc.). Para desarrollo local se usan valores por defecto de JWT e internal key; para producción conviene definir un archivo `.env` (ver `env.example` y `.env.docker.example`). El gateway inyecta `X-Internal-Key` en todas las peticiones; los servicios con `/api/internal/*` la exigen cuando `INTERNAL_KEY` está definida.
 
 ```bash
 # Detener todo
@@ -168,14 +164,13 @@ set -a && source .env && set +a && cd identity-service && mvn spring-boot:run
 ## Estructura del repositorio
 
 - **`api-gateway/`**: API Gateway (Spring Cloud Gateway), puerto 8080.
-- **`identity-service/`** … **`bot-runtime-service/`**: cada microservicio es un proyecto Maven independiente (cada uno con su `Dockerfile`).
-- **`bot-platform-api/`**: monolito opcional (analytics, internos); con gateway se ejecuta en 8090 vía perfil `with-monolith`.
-- **`docker-compose.yml`**: orquesta el gateway y los 7 microservicios; healthchecks y orden de arranque configurados.
+- **`identity-service/`** … **`analytics-service/`**: cada microservicio es un proyecto Maven independiente (cada uno con su `Dockerfile`).
+- **`docker-compose.yml`**: orquesta el gateway y todos los microservicios; healthchecks y orden de arranque configurados.
 - **`scripts/start-all-services.sh`**: arranque en local con Maven (sin Docker).
 - **`env.example`** / **`.env.docker.example`**: plantilla de variables de entorno para producción y Docker.
 - **`docs/MEJORAS_CODIGO_EJEMPLOS.md`**: ejemplos de código para mejoras (exception handler, RestTemplate, etc.).
 - **`REPORTE_AUDITORIA_MICROSERVICIOS.md`**: auditoría de arquitectura y buenas prácticas.
-- **`ANALISIS_Y_ARQUITECTURA_MICROSERVICIOS.md`**: análisis y plan de migración desde el monolito.
+- **`ANALISIS_Y_ARQUITECTURA_MICROSERVICIOS.md`**: análisis y plan de migración (referencia histórica).
 
 ## Maven Wrapper (opcional)
 

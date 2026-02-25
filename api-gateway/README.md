@@ -17,7 +17,10 @@ Punto de entrada único para el frontend. Enruta cada path al microservicio corr
 | `/api/user/api-keys/**` | api-key-service (8085) |
 | `/api/bot/message` | bot-runtime-service (8087) |
 | `/api/bot/health` | bot-runtime-service (8087) |
-| `/api/analytics/**`, `/api/internal/**` | Monolito (8090), opcional |
+| `/api/analytics/**` | analytics-service (8088) |
+| `/api/internal/on-user-registered` | identity-service (8081) |
+| `/api/internal/validate` | api-key-service (8085) |
+| `/api/internal/bots/**` | bot-catalog-service (8086) |
 
 ## Autenticación
 
@@ -31,8 +34,7 @@ En todas las llamadas a microservicios se añade **X-Internal-Key** cuando está
 Variables de entorno (ver `env.example` en la raíz):
 
 - `INTERNAL_KEY` – clave para X-Internal-Key.
-- `IDENTITY_SERVICE_URL`, `SUBSCRIPTION_SERVICE_URL`, `PAYMENT_SERVICE_URL`, `API_KEY_SERVICE_URL`, `BOT_CATALOG_SERVICE_URL`, `BOT_RUNTIME_SERVICE_URL` – URLs de los microservicios.
-- `MONOLITH_URL` – URL del monolito (p. ej. `http://bot-platform-api:8090`) para `/api/analytics` y `/api/internal`. Si no se usa monolito, esas rutas devolverán 502 al no resolver el host.
+- `IDENTITY_SERVICE_URL`, `SUBSCRIPTION_SERVICE_URL`, `PAYMENT_SERVICE_URL`, `API_KEY_SERVICE_URL`, `BOT_CATALOG_SERVICE_URL`, `BOT_RUNTIME_SERVICE_URL`, `ANALYTICS_SERVICE_URL` – URLs de los microservicios.
 - `CORS_ALLOWED_ORIGINS` – orígenes permitidos para CORS.
 
 ## Ejecución local
@@ -42,12 +44,8 @@ cd api-gateway
 mvn spring-boot:run
 ```
 
-Con los microservicios en localhost (8081–8087), el frontend puede apuntar a `http://localhost:8080`.
+Con los microservicios en localhost (8081–8088), el frontend puede apuntar a `http://localhost:8080`.
 
 ## Docker
 
-El gateway se incluye en `docker compose up -d` desde la raíz del repo. Para levantar también el monolito (analytics e internos):
-
-```bash
-docker compose --profile with-monolith up -d
-```
+El gateway se incluye en `docker compose up -d` desde la raíz del repo.

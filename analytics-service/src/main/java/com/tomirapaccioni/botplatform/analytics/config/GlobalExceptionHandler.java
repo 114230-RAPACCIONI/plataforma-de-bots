@@ -20,9 +20,9 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(IllegalStateException.class)
-    public ResponseEntity<Map<String, Object>> handleConflict(IllegalStateException e) {
-        log.warn("Conflict: {}", e.getMessage());
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(errorBody("CONFLICT", e.getMessage()));
+    public ResponseEntity<Map<String, Object>> handleUnauthorized(IllegalStateException e) {
+        log.warn("Unauthorized: {}", e.getMessage());
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(errorBody("UNAUTHORIZED", e.getMessage()));
     }
 
     @ExceptionHandler(Exception.class)

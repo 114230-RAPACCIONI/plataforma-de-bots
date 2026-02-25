@@ -62,7 +62,7 @@ Usar el archivo **`plataforma-de-bots/env.example`** como referencia. En producc
 
 ### 2.3 Levantar en producción
 
-- **Docker:** `docker compose up -d --build` (sin perfil `with-monolith` si ya no usan monolito).
+- **Docker:** `docker compose up -d --build`.
 - Definir un `.env` con las variables de la sección 2.1 (no subirlo al repo).
 - El **API Gateway** debe ser el único punto de entrada (puerto 8080); el front debe apuntar a esa URL.
 

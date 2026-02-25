@@ -26,13 +26,13 @@ public class AnalyticsController {
 
     @GetMapping("/usage")
     @Operation(summary = "Uso del mes actual", description = "Métricas de uso del usuario autenticado")
-    public ResponseEntity<AnalyticsUsageDTO> getCurrentUsage(
+    public ResponseEntity<?> getCurrentUsage(
             @RequestHeader(value = "Authorization", required = false) String authorization) {
         try {
             AnalyticsUsageDTO dto = analyticsService.getCurrentUserUsage(authorization);
             return ResponseEntity.ok(dto);
         } catch (IllegalStateException e) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "UNAUTHORIZED", "message", e.getMessage() != null ? e.getMessage() : "No autorizado"));
         }
     }
 
@@ -45,21 +45,21 @@ public class AnalyticsController {
             BotAnalyticsDTO dto = analyticsService.getBotAnalytics(botId, authorization);
             return ResponseEntity.ok(dto);
         } catch (IllegalStateException e) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "UNAUTHORIZED", "message", e.getMessage() != null ? e.getMessage() : "No autorizado"));
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage() != null ? e.getMessage() : "Bot no encontrado"));
         }
     }
 
     @GetMapping("/conversations")
     @Operation(summary = "Conversaciones recientes del usuario")
-    public ResponseEntity<List<ConversationSummaryDTO>> getConversations(
+    public ResponseEntity<?> getConversations(
             @RequestHeader(value = "Authorization", required = false) String authorization) {
         try {
             List<ConversationSummaryDTO> list = analyticsService.getConversationSummaries(authorization);
             return ResponseEntity.ok(list);
         } catch (IllegalStateException e) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "UNAUTHORIZED", "message", e.getMessage() != null ? e.getMessage() : "No autorizado"));
         }
     }
 }

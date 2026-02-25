@@ -22,7 +22,6 @@ services:
       BOT_CATALOG_SERVICE_URL: http://bot-catalog-service:8086
       BOT_RUNTIME_SERVICE_URL: http://bot-runtime-service:8087
       ANALYTICS_SERVICE_URL: http://analytics-service:8088
-      MONOLITH_URL: http://bot-platform-api:8090
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200,http://localhost:3000}
     depends_on:
       identity-service:
@@ -260,43 +259,6 @@ services:
       timeout: 5s
       retries: 3
       start_period: 25s
-
-  # Monolito opcional: solo para /api/analytics y /api/internal (on-user-registered, etc.)
-  # Con el gateway en 8080, el monolito corre en 8090.
-  bot-platform-api:
-    build:
-      context: ./bot-platform-api
-      dockerfile: Dockerfile
-    container_name: bot-platform-api
-    ports:
-      - "8090:8090"
-    environment:
-      SERVER_PORT: 8090
-      JWT_SECRET: ${JWT_SECRET:-devJwtSecretKeyAtLeast256BitsLongForLocalDocker}
-      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
-      IDENTITY_SERVICE_URL: http://identity-service:8081
-      NOTIFICATION_SERVICE_URL: http://notification-service:8082
-      SUBSCRIPTION_SERVICE_URL: http://subscription-service:8084
-      API_KEY_SERVICE_URL: http://api-key-service:8085
-      BOT_CATALOG_SERVICE_URL: http://bot-catalog-service:8086
-      BOT_RUNTIME_SERVICE_URL: http://bot-runtime-service:8087
-      PAYMENT_SERVICE_URL: http://payment-service:8083
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
-    depends_on:
-      identity-service:
-        condition: service_healthy
-      subscription-service:
-        condition: service_healthy
-    networks:
-      - botplatform
-    healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8090/actuator/health"]
-      interval: 15s
-      timeout: 5s
-      retries: 3
-      start_period: 60s
-    profiles:
-      - with-monolith
 
 networks:
   botplatform:

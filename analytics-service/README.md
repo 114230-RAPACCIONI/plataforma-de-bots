@@ -1,6 +1,6 @@
 # Analytics Service - Bot Platform
 
-Microservicio **agregador** de analytics para el dashboard. No persiste datos propios; consulta subscription-service, bot-catalog-service y bot-runtime-service y expone la misma API que antes ofrecía el monolito.
+Microservicio **agregador** de analytics para el dashboard. No persiste datos propios; consulta subscription-service, bot-catalog-service y bot-runtime-service y expone la misma API que antes ofrecía el monolito. Documentación técnica: [docs/analytics-service.html](docs/analytics-service.html).
 
 ## Endpoints (requieren JWT)
 
