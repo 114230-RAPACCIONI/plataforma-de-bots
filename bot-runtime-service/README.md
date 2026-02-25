@@ -1,6 +1,6 @@
 # bot-runtime-service
 
-Motor del bot: orquestador, contexto de conversación, detección de intención (OpenAI) y ejecución de acciones (por ahora solo **AI_RESPONSE**). Consume **bot-catalog-service** y **subscription-service**.
+Motor del bot: orquestador, contexto de conversación, detección de intención (OpenAI) y ejecución de acciones (por ahora solo **AI_RESPONSE**). Consume **bot-catalog-service** y **subscription-service**. Documentación técnica: [docs/bot-runtime-service.html](docs/bot-runtime-service.html).
 
 ## Estado actual
 
