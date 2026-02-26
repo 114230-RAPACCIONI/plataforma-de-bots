@@ -1,0 +1,10 @@
+com\tomirapaccioni\botplatform\logging\config\LoggingServletAutoConfiguration.class
+com\tomirapaccioni\botplatform\logging\filter\MdcUserIdFromAuthFilter.class
+com\tomirapaccioni\botplatform\logging\config\MdcUserIdFromAuthFilterConfiguration.class
+com\tomirapaccioni\botplatform\logging\ProductionSecretsValidator.class
+com\tomirapaccioni\botplatform\logging\LoggingConstants.class
+com\tomirapaccioni\botplatform\logging\LoggingUtils.class
+com\tomirapaccioni\botplatform\logging\filter\CorrelationIdFilter.class
+com\tomirapaccioni\botplatform\logging\filter\CorrelationIdWebFilter.class
+com\tomirapaccioni\botplatform\logging\config\ProductionSecretsAutoConfiguration.class
+com\tomirapaccioni\botplatform\logging\config\LoggingReactiveAutoConfiguration.class

@@ -19,23 +19,33 @@ Punto de entrada único para el frontend. Enruta cada path al microservicio corr
 | `/api/bot/health` | bot-runtime-service (8087) |
 | `/api/analytics/**` | analytics-service (8088) |
 | `/api/internal/on-user-registered` | identity-service (8081) |
-| `/api/internal/validate` | api-key-service (8085) |
-| `/api/internal/bots/**` | bot-catalog-service (8086) |
+
+**No expuestas en el gateway (seguridad):** `/api/internal/validate` y `/api/internal/bots/**` no tienen ruta en el gateway. La validación de API Key la hace el filtro vía llamada directa a api-key-service (`app.api-key-service-url`). bot-runtime llama a bot-catalog por URL directa del servicio.
 
 ## Autenticación
 
 - **JWT:** el header `Authorization: Bearer <token>` se reenvía al microservicio; cada servicio valida el token.
-- **API Key:** si el request lleva `X-API-Key`, el gateway llama a api-key-service `/api/internal/validate`, obtiene `userId` y `botId`, y añade **X-User-Id** y **X-Bot-Id** al request hacia el backend (p. ej. bot-runtime).
+- **API Key:** si el request lleva `X-API-Key`, el gateway llama **directamente** a api-key-service (URL configurada en `app.api-key-service-url`) a `/api/internal/validate`, obtiene `userId` y `botId`, y añade **X-User-Id** y **X-Bot-Id** al request hacia el backend (p. ej. bot-runtime).
 
 En todas las llamadas a microservicios se añade **X-Internal-Key** cuando está configurada (`INTERNAL_KEY`).
+
+## Rate limiting
+
+Límites in-memory (por instancia del gateway):
+
+- **Login / Register:** por IP, 10 peticiones/minuto (configurable con `RATE_LIMIT_LOGIN_REGISTER`).
+- **POST /api/bot/message:** por IP o por X-API-Key, 120 peticiones/minuto (configurable con `RATE_LIMIT_BOT_MESSAGE`).
+
+Respuesta 429 Too Many Requests cuando se supera el límite.
 
 ## Configuración
 
 Variables de entorno (ver `env.example` en la raíz):
 
-- `INTERNAL_KEY` – clave para X-Internal-Key.
-- `IDENTITY_SERVICE_URL`, `SUBSCRIPTION_SERVICE_URL`, `PAYMENT_SERVICE_URL`, `API_KEY_SERVICE_URL`, `BOT_CATALOG_SERVICE_URL`, `BOT_RUNTIME_SERVICE_URL`, `ANALYTICS_SERVICE_URL` – URLs de los microservicios.
+- `INTERNAL_KEY` – clave para X-Internal-Key (obligatoria en producción con perfil `prod`).
+- `IDENTITY_SERVICE_URL`, `SUBSCRIPTION_SERVICE_URL`, … – URLs de los microservicios.
 - `CORS_ALLOWED_ORIGINS` – orígenes permitidos para CORS.
+- `RATE_LIMIT_LOGIN_REGISTER`, `RATE_LIMIT_BOT_MESSAGE` – límites opcionales (default 10 y 120).
 
 ## Ejecución local
 

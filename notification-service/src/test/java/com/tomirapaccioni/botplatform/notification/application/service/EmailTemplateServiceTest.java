@@ -26,7 +26,7 @@ class EmailTemplateServiceTest {
         assertThat(content.getSubject()).isEqualTo("Verifica tu email - Bot Platform");
         assertThat(content.getHtmlBody()).contains("Test User");
         assertThat(content.getHtmlBody()).contains("https://app.example.com/verify?token=abc");
-        assertThat(content.getHtmlBody()).containsIgnoringCase("Verificar email");
+        assertThat(content.getHtmlBody()).containsIgnoringCase("Verificar"); // botón "Verificar mi email"
     }
 
     @Test

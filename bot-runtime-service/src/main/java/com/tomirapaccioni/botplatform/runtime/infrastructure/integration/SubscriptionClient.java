@@ -1,6 +1,8 @@
 package com.tomirapaccioni.botplatform.runtime.infrastructure.integration;
 
 import com.tomirapaccioni.botplatform.runtime.domain.subscription.Subscription;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,7 +19,10 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class SubscriptionClient {
 
+    private static final String CIRCUIT_BREAKER_NAME = "subscription";
+
     private final RestTemplate restTemplate;
+    private final CircuitBreakerRegistry circuitBreakerRegistry;
 
     @Value("${app.subscription.url:}")
     private String subscriptionUrl;
@@ -42,63 +47,76 @@ public class SubscriptionClient {
 
     public Optional<Subscription> getActiveSubscription(Long userId) {
         if (!isConfigured() || userId == null) return Optional.empty();
+        CircuitBreaker cb = circuitBreakerRegistry.circuitBreaker(CIRCUIT_BREAKER_NAME);
         try {
-            String url = UriComponentsBuilder.fromHttpUrl(base() + "/api/subscriptions/active").queryParam("userId", userId).toUriString();
-            ResponseEntity<Subscription> r = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(withUserId(userId)), Subscription.class);
-            if (r.getStatusCode().is2xxSuccessful() && r.getBody() != null) return Optional.of(r.getBody());
+            return cb.executeSupplier(() -> {
+                String url = UriComponentsBuilder.fromHttpUrl(base() + "/api/subscriptions/active").queryParam("userId", userId).toUriString();
+                ResponseEntity<Subscription> r = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(withUserId(userId)), Subscription.class);
+                return (r.getStatusCode().is2xxSuccessful() && r.getBody() != null) ? Optional.of(r.getBody()) : Optional.<Subscription>empty();
+            });
         } catch (Exception e) {
-            log.debug("Error getActiveSubscription: {}", e.getMessage());
+            log.debug("Error getActiveSubscription (or circuit open): {}", e.getMessage());
+            return Optional.empty();
         }
-        return Optional.empty();
     }
 
     public boolean canCreateBot(Long userId, int currentCount) {
         if (!isConfigured()) return false;
+        CircuitBreaker cb = circuitBreakerRegistry.circuitBreaker(CIRCUIT_BREAKER_NAME);
         try {
-            String url = UriComponentsBuilder.fromHttpUrl(base() + "/api/subscriptions/can-create-bot")
-                    .queryParam("userId", userId).queryParam("currentCount", currentCount).toUriString();
-            ResponseEntity<Map> r = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(withUserId(userId)), Map.class);
-            if (r.getStatusCode().is2xxSuccessful() && r.getBody() != null)
-                return Boolean.TRUE.equals(r.getBody().get("allowed"));
+            return Boolean.TRUE.equals(cb.executeSupplier(() -> {
+                String url = UriComponentsBuilder.fromHttpUrl(base() + "/api/subscriptions/can-create-bot")
+                        .queryParam("userId", userId).queryParam("currentCount", currentCount).toUriString();
+                ResponseEntity<Map> r = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(withUserId(userId)), Map.class);
+                return (r.getStatusCode().is2xxSuccessful() && r.getBody() != null) ? r.getBody().get("allowed") : Boolean.FALSE;
+            }));
         } catch (Exception e) {
-            log.debug("Error canCreateBot: {}", e.getMessage());
+            log.debug("Error canCreateBot (or circuit open): {}", e.getMessage());
+            return false;
         }
-        return false;
     }
 
     public boolean canProcessMessage(Long userId) {
         if (!isConfigured()) return false;
+        CircuitBreaker cb = circuitBreakerRegistry.circuitBreaker(CIRCUIT_BREAKER_NAME);
         try {
-            String url = UriComponentsBuilder.fromHttpUrl(base() + "/api/subscriptions/can-process-message").queryParam("userId", userId).toUriString();
-            ResponseEntity<Map> r = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(withUserId(userId)), Map.class);
-            if (r.getStatusCode().is2xxSuccessful() && r.getBody() != null)
-                return Boolean.TRUE.equals(r.getBody().get("allowed"));
+            return Boolean.TRUE.equals(cb.executeSupplier(() -> {
+                String url = UriComponentsBuilder.fromHttpUrl(base() + "/api/subscriptions/can-process-message").queryParam("userId", userId).toUriString();
+                ResponseEntity<Map> r = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(withUserId(userId)), Map.class);
+                return (r.getStatusCode().is2xxSuccessful() && r.getBody() != null) ? r.getBody().get("allowed") : Boolean.FALSE;
+            }));
         } catch (Exception e) {
-            log.debug("Error canProcessMessage: {}", e.getMessage());
+            log.debug("Error canProcessMessage (or circuit open): {}", e.getMessage());
+            return false;
         }
-        return false;
     }
 
     public int getCurrentMessageCount(Long userId) {
         if (!isConfigured()) return 0;
+        CircuitBreaker cb = circuitBreakerRegistry.circuitBreaker(CIRCUIT_BREAKER_NAME);
         try {
-            String url = UriComponentsBuilder.fromHttpUrl(base() + "/api/subscriptions/usage").queryParam("userId", userId).toUriString();
-            ResponseEntity<Map> r = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(withUserId(userId)), Map.class);
-            if (r.getStatusCode().is2xxSuccessful() && r.getBody() != null && r.getBody().containsKey("currentCount"))
-                return ((Number) r.getBody().get("currentCount")).intValue();
+            return cb.executeSupplier(() -> {
+                String url = UriComponentsBuilder.fromHttpUrl(base() + "/api/subscriptions/usage").queryParam("userId", userId).toUriString();
+                ResponseEntity<Map> r = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(withUserId(userId)), Map.class);
+                if (r.getStatusCode().is2xxSuccessful() && r.getBody() != null && r.getBody().containsKey("currentCount"))
+                    return ((Number) r.getBody().get("currentCount")).intValue();
+                return 0;
+            });
         } catch (Exception e) {
-            log.debug("Error getCurrentMessageCount: {}", e.getMessage());
+            log.debug("Error getCurrentMessageCount (or circuit open): {}", e.getMessage());
+            return 0;
         }
-        return 0;
     }
 
     public void recordMessage(Long userId) {
         if (!isConfigured()) return;
+        CircuitBreaker cb = circuitBreakerRegistry.circuitBreaker(CIRCUIT_BREAKER_NAME);
         try {
-            restTemplate.exchange(base() + "/api/subscriptions/record-message?userId=" + userId,
-                    HttpMethod.POST, new HttpEntity<>(withUserId(userId)), Map.class);
+            cb.executeRunnable(() ->
+                restTemplate.exchange(base() + "/api/subscriptions/record-message?userId=" + userId,
+                        HttpMethod.POST, new HttpEntity<>(withUserId(userId)), Map.class));
         } catch (Exception e) {
-            log.warn("Error recordMessage: {}", e.getMessage());
+            log.warn("Error recordMessage (or circuit open): {}", e.getMessage());
         }
     }
 }

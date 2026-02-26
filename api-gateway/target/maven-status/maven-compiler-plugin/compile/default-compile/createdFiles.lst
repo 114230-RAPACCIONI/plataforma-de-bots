@@ -1,0 +1,4 @@
+com\tomirapaccioni\botplatform\gateway\ApiGatewayApplication.class
+com\tomirapaccioni\botplatform\gateway\filter\RateLimitingGlobalFilter.class
+com\tomirapaccioni\botplatform\gateway\config\WebClientConfig.class
+com\tomirapaccioni\botplatform\gateway\filter\AuthResolutionGlobalFilter.class

@@ -4,7 +4,7 @@ Arquitectura de microservicios en Java 17 y Spring Boot 3 para la plataforma de 
 
 ## Punto de entrada: API Gateway
 
-El **api-gateway** (puerto **8080**) es el único punto de entrada para el frontend. Enruta cada request al microservicio correspondiente y añade los headers internos (X-Internal-Key, X-User-Id cuando aplica). El dashboard debe apuntar a `http://localhost:8080` (o la URL del gateway en producción).
+El **api-gateway** (puerto **8080**) es el único punto de entrada para el frontend. Enruta cada request al microservicio correspondiente y añade los headers internos (X-Internal-Key, X-User-Id cuando aplica). Genera o propaga **X-Trace-Id** y **X-Correlation-Id** para observabilidad; los backends los exponen en logs (MDC). El dashboard debe apuntar a `http://localhost:8080` (o la URL del gateway en producción).
 
 **Importante:** El dashboard debe usar **una sola base URL** (8080) para todas las llamadas (auth, bots, suscripciones, pagos, etc.). No configurar una URL distinta para auth: todo debe pasar por el gateway.
 
@@ -22,10 +22,8 @@ El frontend (dashboard) usa una sola base URL: **`http://localhost:8080`**. Toda
 | `/api/bot/message`, `/api/bot/health` | **bot-runtime-service** (8087) |
 | `/api/analytics/**` (usage, bot/:id, conversations) | **analytics-service** (8088) |
 | `/api/internal/on-user-registered` | **identity-service** (8081) |
-| `/api/internal/validate` | **api-key-service** (8085) |
-| `/api/internal/bots/**` | **bot-catalog-service** (8086) |
 
-El resto de `/api/internal/*` sin ruta específica no tiene backend (404). Ver **`api-gateway/README.md`**.
+**No expuestas en el gateway:** `/api/internal/validate` y `/api/internal/bots/**` no se enrutan desde el gateway (seguridad). La validación de API Key es interna del filtro; bot-runtime usa la URL directa de bot-catalog. Ver **`api-gateway/README.md`**.
 
 ## Servicios
 
@@ -91,6 +89,15 @@ Ver **`docs/DOCKER.md`** para más comandos y opciones.
 
 ### 1. Compilar un servicio
 
+**Importante:** Varios servicios (api-gateway, identity, subscription, etc.) dependen del módulo **logging-config**. Si compilás un solo servicio desde el IDE o con `mvn compile -f servicio/pom.xml`, primero instalá logging-config en el repo local:
+
+```bash
+# Desde la raíz plataforma-de-bots (una vez, o cuando cambies logging-config)
+mvn install -pl logging-config
+```
+
+Luego compilá el servicio que quieras:
+
 ```bash
 cd identity-service
 mvn compile
@@ -121,6 +128,11 @@ Cada servicio expone Actuator:
 - `http://localhost:8082/actuator/health` (notification)
 - … (8083–8087 para el resto)
 
+### 5. Observabilidad (trace ID y logs)
+
+- **Gateway:** Genera o propaga `X-Trace-Id` y `X-Correlation-Id` y los reenvía en cada petición a los backends.
+- **Backends (logging-config):** Reciben esas cabeceras y ponen `traceId`, `correlationId`, `userId` y `botId` en MDC. Cada línea de log incluye esos campos (consola y archivo). Con JWT, el `userId` se rellena desde el SecurityContext; con API Key, desde las cabeceras `X-User-Id` y `X-Bot-Id` que inyecta el gateway.
+
 ## Producción
 
 ### Variables de entorno
@@ -139,7 +151,7 @@ URLs entre servicios: en desarrollo usan `localhost`; en producción configurar 
 
 ### Checklist pre-producción
 
-- [ ] **Secretos:** Definir `JWT_SECRET` e `INTERNAL_KEY` (no dejar valores por defecto del repo). Mismo `JWT_SECRET` en identity y en todos los servicios que validan JWT; mismo `INTERNAL_KEY` en gateway y en todos los microservicios.
+- [ ] **Secretos:** Definir `JWT_SECRET` e `INTERNAL_KEY` (no dejar valores por defecto del repo). Mismo `JWT_SECRET` en identity y en todos los servicios que validan JWT; mismo `INTERNAL_KEY` en gateway y en todos los microservicios. Con perfil **prod** o **production**, el arranque falla si faltan o usan el valor por defecto (validación en módulo `logging-config`).
 - [ ] **Base de datos:** Configurar PostgreSQL con `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` y `JPA_DDL_AUTO=validate` en cada servicio que use persistencia.
 - [ ] **CORS:** Restringir `CORS_ALLOWED_ORIGINS` a los dominios del frontend (y `VERIFICATION_BASE_URL` / URLs públicas si aplica).
 - [ ] **Mercado Pago:** Configurar `MERCADOPAGO_ACCESS_TOKEN` y `MERCADOPAGO_WEBHOOK_SECRET` en payment-service (y en el gateway si el webhook pasa por él).

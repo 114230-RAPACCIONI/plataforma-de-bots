@@ -10,6 +10,7 @@ import com.tomirapaccioni.botplatform.identity.domain.User;
 import com.tomirapaccioni.botplatform.identity.domain.UserStatus;
 import com.tomirapaccioni.botplatform.identity.infrastructure.integration.NotificationServiceClient;
 import com.tomirapaccioni.botplatform.identity.infrastructure.persistence.PasswordResetTokenRepository;
+import com.tomirapaccioni.botplatform.logging.LoggingUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -52,7 +53,7 @@ public class AuthServiceImpl implements AuthService {
             throw new IllegalArgumentException("El email ya est? registrado");
         }
         User user = userService.createUser(request.getEmail(), request.getPassword(), request.getName(), request.getCompany(), request.getPhone());
-        log.info("REGISTER_SUCCESS userId={} email={}", user.getId(), user.getEmail());
+        log.info("REGISTER_SUCCESS userId={} email={}", user.getId(), LoggingUtils.maskEmail(user.getEmail()));
         String token = tokenProvider.generateToken(user.getId(), user.getEmail());
         String refreshToken = tokenProvider.generateRefreshToken(user.getId(), user.getEmail());
         return AuthResponseDTO.builder().token(token).refreshToken(refreshToken).userId(user.getId()).email(user.getEmail()).name(user.getName()).emailVerified(false).verificationToken(user.getVerificationToken()).build();
@@ -63,12 +64,12 @@ public class AuthServiceImpl implements AuthService {
     public AuthResponseDTO login(LoginRequestDTO request) {
         Optional<User> userOpt = userService.validateCredentials(request.getEmail(), request.getPassword());
         if (userOpt.isEmpty()) {
-            log.warn("LOGIN_FAILED email={}", request.getEmail());
+            log.warn("LOGIN_FAILED email={}", LoggingUtils.maskEmail(request.getEmail()));
             throw new UnauthorizedException("Credenciales inv?lidas");
         }
         User user = userOpt.get();
         userService.updateLastLogin(user.getId());
-        log.info("LOGIN_SUCCESS userId={} email={}", user.getId(), user.getEmail());
+        log.info("LOGIN_SUCCESS userId={} email={}", user.getId(), LoggingUtils.maskEmail(user.getEmail()));
         String token = tokenProvider.generateToken(user.getId(), user.getEmail());
         String refreshToken = tokenProvider.generateRefreshToken(user.getId(), user.getEmail());
         return AuthResponseDTO.builder().token(token).refreshToken(refreshToken).userId(user.getId()).email(user.getEmail()).name(user.getName()).emailVerified(user.isEmailVerified()).build();

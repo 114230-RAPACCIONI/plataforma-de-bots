@@ -11,8 +11,9 @@
     <name>plataforma-de-bots</name>
     <description>Agregador de microservicios Bot Platform</description>
 
-    <!-- POM agregador: permite abrir un único proyecto en el IDE y ejecutar cualquier microservicio -->
+    <!-- POM agregador: permite abrir un unico proyecto en el IDE y ejecutar cualquier microservicio -->
     <modules>
+        <module>logging-config</module>
         <module>api-gateway</module>
         <module>analytics-service</module>
         <module>api-key-service</module>

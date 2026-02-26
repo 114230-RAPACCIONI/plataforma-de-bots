@@ -1,0 +1,10 @@
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\logging-config\src\main\java\com\tomirapaccioni\botplatform\logging\config\LoggingReactiveAutoConfiguration.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\logging-config\src\main\java\com\tomirapaccioni\botplatform\logging\config\LoggingServletAutoConfiguration.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\logging-config\src\main\java\com\tomirapaccioni\botplatform\logging\config\MdcUserIdFromAuthFilterConfiguration.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\logging-config\src\main\java\com\tomirapaccioni\botplatform\logging\config\ProductionSecretsAutoConfiguration.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\logging-config\src\main\java\com\tomirapaccioni\botplatform\logging\filter\CorrelationIdFilter.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\logging-config\src\main\java\com\tomirapaccioni\botplatform\logging\filter\CorrelationIdWebFilter.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\logging-config\src\main\java\com\tomirapaccioni\botplatform\logging\filter\MdcUserIdFromAuthFilter.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\logging-config\src\main\java\com\tomirapaccioni\botplatform\logging\LoggingConstants.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\logging-config\src\main\java\com\tomirapaccioni\botplatform\logging\LoggingUtils.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\logging-config\src\main\java\com\tomirapaccioni\botplatform\logging\ProductionSecretsValidator.java

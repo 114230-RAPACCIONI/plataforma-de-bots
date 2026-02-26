@@ -1,0 +1,37 @@
+# Dockerfile único para todos los microservicios (monorepo).
+# Requiere contexto de build = raíz del repo (plataforma-de-bots).
+# Build: docker build --build-arg SERVICE_NAME=api-gateway -t api-gateway .
+#
+# El reactor Maven (parent pom) exige que existan todos los módulos; copiamos todo.
+# Luego construimos solo el servicio indicado y sus deps (logging-config) con -pl -am.
+ARG SERVICE_NAME
+FROM maven:3.9-eclipse-temurin-17 AS build
+WORKDIR /app
+
+ARG SERVICE_NAME
+COPY pom.xml .
+COPY logging-config ./logging-config
+COPY api-gateway ./api-gateway
+COPY analytics-service ./analytics-service
+COPY api-key-service ./api-key-service
+COPY bot-catalog-service ./bot-catalog-service
+COPY bot-runtime-service ./bot-runtime-service
+COPY identity-service ./identity-service
+COPY notification-service ./notification-service
+COPY payment-service ./payment-service
+COPY subscription-service ./subscription-service
+
+# -am = also make (logging-config); -pl = solo este servicio
+RUN mvn install -pl ${SERVICE_NAME} -am -DskipTests -B -q
+
+# Imagen final (JRE + wget para healthcheck)
+FROM eclipse-temurin:17-jre
+RUN apt-get update && apt-get install -y --no-install-recommends wget && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+RUN useradd -m -u 1001 appuser
+
+ARG SERVICE_NAME
+COPY --from=build /app/${SERVICE_NAME}/target/${SERVICE_NAME}-*.jar app.jar
+
+USER appuser
+ENTRYPOINT ["java", "-jar", "app.jar"]

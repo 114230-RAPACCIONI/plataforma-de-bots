@@ -25,7 +25,14 @@ mvn spring-boot:run
 | `app.internal.key` | Clave para llamadas desde el gateway. |
 | `app.bot-catalog.url` | URL de bot-catalog-service. |
 | `app.subscription.url` | URL de subscription-service. |
+| `app.http.connect-timeout-secs` | Timeout de conexión para llamadas HTTP (default 5). |
+| `app.http.read-timeout-secs` | Timeout de lectura para llamadas HTTP (default 15). |
 | `openai.api-key` | API key de OpenAI (necesaria para detección de intención y respuestas IA). |
+
+## Resiliencia
+
+- **Circuit breaker (Resilience4j):** Las llamadas a bot-catalog y subscription están protegidas por circuit breaker. Si un servicio falla de forma reiterada, el circuito se abre y se devuelve fallback (vacío/false) sin llamar al servicio hasta que pase el tiempo de espera (30 s por defecto). Configuración: `resilience4j.circuitbreaker.instances.botCatalog.*` y `subscription.*`.
+- **Timeouts:** RestTemplate usa connect 5 s y read 15 s (configurables vía `app.http.*`).
 
 ## Integración
 

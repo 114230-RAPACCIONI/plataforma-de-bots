@@ -27,6 +27,12 @@
         <module name="identity-service" />
         <module name="notification-service" />
       </profile>
+      <profile name="Maven default annotation processors profile" enabled="true">
+        <sourceOutputDir name="target/generated-sources/annotations" />
+        <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
+        <outputRelativeToContentRoot value="true" />
+        <module name="logging-config" />
+      </profile>
     </annotationProcessing>
   </component>
   <component name="JavacSettings">
@@ -37,6 +43,7 @@
       <module name="bot-catalog-service" options="-parameters" />
       <module name="bot-runtime-service" options="-parameters" />
       <module name="identity-service" options="-parameters" />
+      <module name="logging-config" options="-parameters" />
       <module name="notification-service" options="-parameters" />
       <module name="payment-service" options="-parameters" />
       <module name="subscription-service" options="-parameters" />

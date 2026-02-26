@@ -1,0 +1,8 @@
+# Reduce contexto de build (evita enviar target/, .git, IDE, etc.)
+**/target/
+.git/
+.idea/
+*.iml
+.DS_Store
+**/*.md
+**/node_modules/

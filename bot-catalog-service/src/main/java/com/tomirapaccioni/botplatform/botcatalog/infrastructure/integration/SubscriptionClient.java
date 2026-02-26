@@ -42,6 +42,7 @@ public class SubscriptionClient {
 
     /**
      * Consulta al subscription-service si el usuario puede crear un bot más (según límite del plan).
+     * Si el servicio no responde (I/O error, timeout), se permite crear (fail-open) para no bloquear en dev o caídas temporales.
      */
     public boolean canCreateBot(Long userId, int currentBotCount) {
         if (!isConfigured()) return true; // Sin subscription configurado: permitir (compatibilidad)
@@ -54,9 +55,10 @@ public class SubscriptionClient {
                     new HttpEntity<>(headersWithUserId(userId)), Map.class);
             if (r.getStatusCode().is2xxSuccessful() && r.getBody() != null)
                 return Boolean.TRUE.equals(r.getBody().get("allowed"));
+            return false; // Respuesta 4xx/5xx: no permitir
         } catch (Exception e) {
-            log.warn("Error canCreateBot userId={} count={}: {}", userId, currentBotCount, e.getMessage());
+            log.warn("Error canCreateBot userId={} count={} (subscription-service no disponible?): {}. Permitido crear bot (fail-open).", userId, currentBotCount, e.getMessage());
+            return true; // Fail-open: si no se puede verificar, permitir (evita Forbidden cuando subscription está caído)
         }
-        return false;
     }
 }

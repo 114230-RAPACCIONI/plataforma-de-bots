@@ -6,8 +6,10 @@
 services:
   api-gateway:
     build:
-      context: ./api-gateway
+      context: .
       dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: api-gateway
     container_name: api-gateway
     ports:
       - "8080:8080"
@@ -49,8 +51,10 @@ services:
 
   identity-service:
     build:
-      context: ./identity-service
+      context: .
       dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: identity-service
     container_name: identity-service
     ports:
       - "8081:8081"
@@ -73,8 +77,10 @@ services:
 
   notification-service:
     build:
-      context: ./notification-service
+      context: .
       dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: notification-service
     container_name: notification-service
     ports:
       - "8082:8082"
@@ -100,8 +106,10 @@ services:
 
   api-key-service:
     build:
-      context: ./api-key-service
+      context: .
       dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: api-key-service
     container_name: api-key-service
     ports:
       - "8085:8085"
@@ -121,8 +129,10 @@ services:
 
   bot-catalog-service:
     build:
-      context: ./bot-catalog-service
+      context: .
       dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: bot-catalog-service
     container_name: bot-catalog-service
     ports:
       - "8086:8086"
@@ -142,8 +152,10 @@ services:
 
   subscription-service:
     build:
-      context: ./subscription-service
+      context: .
       dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: subscription-service
     container_name: subscription-service
     ports:
       - "8084:8084"
@@ -171,8 +183,10 @@ services:
 
   payment-service:
     build:
-      context: ./payment-service
+      context: .
       dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: payment-service
     container_name: payment-service
     ports:
       - "8083:8083"
@@ -202,8 +216,10 @@ services:
 
   bot-runtime-service:
     build:
-      context: ./bot-runtime-service
+      context: .
       dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: bot-runtime-service
     container_name: bot-runtime-service
     ports:
       - "8087:8087"
@@ -231,8 +247,10 @@ services:
 
   analytics-service:
     build:
-      context: ./analytics-service
+      context: .
       dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: analytics-service
     container_name: analytics-service
     ports:
       - "8088:8088"
