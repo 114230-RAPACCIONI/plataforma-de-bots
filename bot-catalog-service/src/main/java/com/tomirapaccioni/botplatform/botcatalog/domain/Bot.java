@@ -37,4 +37,12 @@ public class Bot {
 
     @Column(name = "user_id")
     private Long userId;
+
+    /** Si no null, el bot pertenece a la organización (acceso por membresía). Si null, es personal del user_id. */
+    @Column(name = "organization_id")
+    private Long organizationId;
+
+    /** Versión publicada que usa el runtime. Si null, se usa el config del bot (draft). */
+    @Column(name = "published_version_id")
+    private Long publishedVersionId;
 }

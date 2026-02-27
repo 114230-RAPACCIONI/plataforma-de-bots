@@ -33,4 +33,7 @@ public class CreateBotDTO {
     private Boolean active;
 
     private BotConfig config;
+
+    /** Opcional: ID de organización. Si se envía, el bot se crea en la org (requiere rol MEMBER+). */
+    private Long organizationId;
 }

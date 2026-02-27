@@ -1,6 +1,8 @@
 package com.tomirapaccioni.botplatform.gateway.filter;
 
+import com.tomirapaccioni.botplatform.gateway.ratelimit.RedisRateLimitService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
@@ -21,9 +23,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
 
 /**
- * Rate limiting in-memory por ruta: login, register y /api/bot/message.
- * Clave: IP del cliente (y opcionalmente X-API-Key para bot/message).
- * Sin dependencias externas (Redis); válido para una instancia del gateway.
+ * Rate limiting por ruta: login, register y /api/bot/message.
+ * Clave: IP (login/register), o api_key / user_id / IP (bot/message).
+ * Usa Redis cuando app.rate-limit.use-redis=true; si no, in-memory.
+ * Llamadas internas (X-Internal-Key sin cliente) no se limitan por este filtro.
  */
 @Slf4j
 @Component
@@ -39,6 +42,9 @@ public class RateLimitingGlobalFilter implements GlobalFilter, Ordered {
     private final ConcurrentHashMap<String, Deque<Instant>> loginRegisterBuckets = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Deque<Instant>> botMessageBuckets = new ConcurrentHashMap<>();
 
+    @Autowired(required = false)
+    private RedisRateLimitService redisRateLimitService;
+
     public RateLimitingGlobalFilter(
             @Value("${app.rate-limit.login-register:10}") int limitLoginRegister,
             @Value("${app.rate-limit.bot-message:120}") int limitBotMessage) {
@@ -52,17 +58,35 @@ public class RateLimitingGlobalFilter implements GlobalFilter, Ordered {
         String key = resolveKey(exchange.getRequest(), path);
 
         if (PATH_LOGIN.equals(path) || PATH_REGISTER.equals(path)) {
-            if (!allowRequest(key, loginRegisterBuckets, limitLoginRegister)) {
-                log.warn("Rate limit exceeded: login/register key={}", maskKey(key));
-                return respondTooManyRequests(exchange, "Demasiados intentos de login/registro. Intente más tarde.");
-            }
-        } else if (PATH_BOT_MESSAGE.equals(path)) {
-            if (!allowRequest(key, botMessageBuckets, limitBotMessage)) {
-                log.warn("Rate limit exceeded: bot/message key={}", maskKey(key));
-                return respondTooManyRequests(exchange, "Límite de mensajes excedido. Intente más tarde.");
-            }
+            return checkAllow(key, limitLoginRegister, loginRegisterBuckets, "login/register",
+                    "Demasiados intentos de login/registro. Intente más tarde.", exchange, chain);
         }
+        if (PATH_BOT_MESSAGE.equals(path)) {
+            return checkAllow(key, limitBotMessage, botMessageBuckets, "bot/message",
+                    "Límite de mensajes excedido. Intente más tarde.", exchange, chain);
+        }
+        return chain.filter(exchange);
+    }
 
+    private Mono<Void> checkAllow(String key, int limit,
+                                   ConcurrentHashMap<String, Deque<Instant>> buckets, String label,
+                                   String message429, ServerWebExchange exchange, GatewayFilterChain chain) {
+        if (redisRateLimitService != null) {
+            return redisRateLimitService.allowRequest("req:" + label + ":" + key, limit)
+                    .onErrorResume(e -> {
+                        log.debug("Redis rate limit fallback to in-memory: {}", e.getMessage());
+                        return Mono.just(allowRequestInMemory(key, buckets, limit));
+                    })
+                    .flatMap(allowed -> {
+                        if (allowed) return chain.filter(exchange);
+                        log.warn("Rate limit exceeded: {} key={}", label, maskKey(key));
+                        return respondTooManyRequests(exchange, message429);
+                    });
+        }
+        if (!allowRequestInMemory(key, buckets, limit)) {
+            log.warn("Rate limit exceeded: {} key={}", label, maskKey(key));
+            return respondTooManyRequests(exchange, message429);
+        }
         return chain.filter(exchange);
     }
 
@@ -83,7 +107,7 @@ public class RateLimitingGlobalFilter implements GlobalFilter, Ordered {
         return "ip:unknown";
     }
 
-    private boolean allowRequest(String key, ConcurrentHashMap<String, Deque<Instant>> buckets, int limit) {
+    private boolean allowRequestInMemory(String key, ConcurrentHashMap<String, Deque<Instant>> buckets, int limit) {
         Deque<Instant> deque = buckets.computeIfAbsent(key, k -> new ConcurrentLinkedDeque<>());
         synchronized (deque) {
             Instant cutoff = Instant.now().minusSeconds(WINDOW_SECONDS);

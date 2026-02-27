@@ -4,6 +4,8 @@ import com.tomirapaccioni.botplatform.subscription.domain.Subscription;
 import com.tomirapaccioni.botplatform.subscription.domain.SubscriptionPlan;
 import com.tomirapaccioni.botplatform.subscription.domain.SubscriptionStatus;
 import com.tomirapaccioni.botplatform.subscription.domain.Usage;
+import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.AuditClient;
+import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.BotCatalogClient;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.IdentityClient;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.NotificationClient;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.persistence.SubscriptionRepository;
@@ -25,8 +27,11 @@ public class SubscriptionApplicationService {
 
     private final SubscriptionRepository subscriptionRepository;
     private final UsageRepository usageRepository;
+    private final InvoiceService invoiceService;
+    private final BotCatalogClient botCatalogClient;
     private final IdentityClient identityClient;
     private final NotificationClient notificationClient;
+    private final AuditClient auditClient;
 
     @Transactional
     public Subscription createInitialSubscription(Long userId) {
@@ -85,8 +90,11 @@ public class SubscriptionApplicationService {
         Subscription sub = subscriptionRepository.findByUserId(userId)
                 .orElseThrow(() -> new IllegalArgumentException("El usuario no tiene una suscripción activa"));
         if (!sub.isActive()) throw new IllegalStateException("La suscripción no está activa");
+        String planFrom = sub.getPlan().name();
         sub.setPlan(newPlan);
-        return subscriptionRepository.save(sub);
+        Subscription saved = subscriptionRepository.save(sub);
+        auditClient.record(userId, "change_plan", "subscription", null, planFrom + "->" + newPlan.name());
+        return saved;
     }
 
     @Transactional
@@ -99,6 +107,14 @@ public class SubscriptionApplicationService {
 
     public int getBotLimit(SubscriptionPlan plan) {
         return plan.getBotLimit();
+    }
+
+    /**
+     * Cantidad de bots del usuario (consulta a bot-catalog-service). 0 si no está configurado o falla.
+     */
+    public int getBotCountForUser(Long userId) {
+        if (userId == null) return 0;
+        return botCatalogClient.getBotCountByUserId(userId);
     }
 
     public int getMessageLimit(SubscriptionPlan plan) {
@@ -184,6 +200,8 @@ public class SubscriptionApplicationService {
                     .build();
         }
         sub = subscriptionRepository.save(sub);
+        auditClient.record(userId, "change_plan", "subscription", null, "payment:" + plan.name());
+        invoiceService.ensureInvoiceForPayment(userId, plan);
         IdentityClient.UserInfo user = identityClient.getUserById(userId);
         if (user != null && user.email != null) {
             notificationClient.sendSubscriptionActivated(user.email, user.name, plan.name());

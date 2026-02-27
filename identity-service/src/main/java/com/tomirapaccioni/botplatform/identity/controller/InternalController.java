@@ -1,7 +1,9 @@
 package com.tomirapaccioni.botplatform.identity.controller;
 
 import com.tomirapaccioni.botplatform.identity.application.dto.OnUserRegisteredRequestDTO;
+import com.tomirapaccioni.botplatform.identity.application.service.OrganizationService;
 import com.tomirapaccioni.botplatform.identity.application.service.UserService;
+import com.tomirapaccioni.botplatform.identity.domain.OrganizationRole;
 import com.tomirapaccioni.botplatform.identity.domain.User;
 import com.tomirapaccioni.botplatform.identity.infrastructure.integration.NotificationServiceClient;
 import com.tomirapaccioni.botplatform.identity.infrastructure.integration.SubscriptionServiceClient;
@@ -29,6 +31,7 @@ import java.util.Map;
 public class InternalController {
 
     private final UserService userService;
+    private final OrganizationService organizationService;
     private final SubscriptionServiceClient subscriptionClient;
     private final NotificationServiceClient notificationClient;
 
@@ -90,6 +93,29 @@ public class InternalController {
                         "name", user.getName() != null ? user.getName() : ""
                 )))
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    /**
+     * Verificación de membresía para bot-catalog, api-key, etc. Retorna 200 + role si el usuario tiene al menos minRole.
+     */
+    @GetMapping("/organizations/check-member")
+    @Operation(summary = "Comprobar si usuario tiene rol mínimo en organización (X-Internal-Key)")
+    public ResponseEntity<?> checkMember(
+            @RequestParam Long organizationId,
+            @RequestParam Long userId,
+            @RequestParam(defaultValue = "VIEWER") OrganizationRole minRole,
+            @RequestHeader(value = "X-Internal-Key", required = false) String key) {
+        if (!isValidInternalKey(key)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid or missing X-Internal-Key"));
+        }
+        return organizationService.getMembership(organizationId, userId)
+                .filter(m -> roleAtLeast(m.getRole(), minRole))
+                .map(m -> ResponseEntity.ok(Map.of("role", m.getRole().name())))
+                .orElse(ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Not a member or insufficient role")));
+    }
+
+    private static boolean roleAtLeast(OrganizationRole has, OrganizationRole required) {
+        return has.ordinal() <= required.ordinal();
     }
 
     private boolean isValidInternalKey(String key) {

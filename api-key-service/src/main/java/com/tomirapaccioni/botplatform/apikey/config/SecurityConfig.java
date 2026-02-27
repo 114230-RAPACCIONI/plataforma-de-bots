@@ -65,7 +65,7 @@ public class SecurityConfig {
         if (origins.isEmpty()) origins.add("http://localhost:4200");
         config.setAllowedOrigins(origins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Internal-Key", "X-API-Key"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Internal-Key", "X-API-Key", "X-Organization-Id"));
         config.setAllowCredentials(true);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);

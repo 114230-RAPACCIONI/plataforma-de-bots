@@ -26,6 +26,9 @@ public class ApiKey {
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
+    @Column(name = "organization_id")
+    private Long organizationId;
+
     @Column(name = "bot_id", length = 100)
     private String botId;
 

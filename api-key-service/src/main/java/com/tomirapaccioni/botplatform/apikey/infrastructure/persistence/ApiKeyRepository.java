@@ -12,5 +12,9 @@ public interface ApiKeyRepository extends JpaRepository<ApiKey, Long> {
 
     List<ApiKey> findByUserId(Long userId);
 
+    List<ApiKey> findByUserIdAndOrganizationIdIsNull(Long userId);
+
+    List<ApiKey> findByOrganizationId(Long organizationId);
+
     boolean existsByKeyHash(String keyHash);
 }

@@ -21,4 +21,8 @@ public class BotConfig {
     @Builder.Default
     private Boolean maintainContext = true;
     private Integer maxContextMessages;
+    @Builder.Default
+    private Boolean ragEnabled = false;
+    @Builder.Default
+    private Integer ragTopK = 5;
 }

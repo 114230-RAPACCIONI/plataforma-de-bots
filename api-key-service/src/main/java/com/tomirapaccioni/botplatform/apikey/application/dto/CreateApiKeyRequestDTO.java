@@ -8,4 +8,5 @@ public class CreateApiKeyRequestDTO {
     @NotBlank(message = "El nombre es requerido")
     private String name;
     private String botId;
+    private Long organizationId;
 }

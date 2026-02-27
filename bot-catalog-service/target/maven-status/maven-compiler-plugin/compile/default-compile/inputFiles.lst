@@ -1,3 +1,4 @@
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\application\dto\BotVersionDTO.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\application\dto\CreateBotDTO.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\application\dto\UpdateBotDTO.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\application\service\BotCatalogApplicationService.java
@@ -10,8 +11,13 @@ C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\mai
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\domain\Bot.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\domain\BotConfig.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\domain\BotType.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\domain\BotVersion.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\domain\BotVersionStatus.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\infrastructure\integration\AuditClient.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\infrastructure\integration\OrganizationClient.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\infrastructure\integration\SubscriptionClient.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\infrastructure\persistence\BotRepository.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\infrastructure\persistence\BotVersionRepository.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\infrastructure\security\InternalKeyAuthenticationFilter.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\infrastructure\security\JwtAuthenticationFilter.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\infrastructure\security\JwtValidator.java

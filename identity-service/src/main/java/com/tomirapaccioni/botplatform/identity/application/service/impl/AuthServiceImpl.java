@@ -8,6 +8,7 @@ import com.tomirapaccioni.botplatform.identity.application.service.UserService;
 import com.tomirapaccioni.botplatform.identity.domain.PasswordResetToken;
 import com.tomirapaccioni.botplatform.identity.domain.User;
 import com.tomirapaccioni.botplatform.identity.domain.UserStatus;
+import com.tomirapaccioni.botplatform.identity.infrastructure.integration.AuditClient;
 import com.tomirapaccioni.botplatform.identity.infrastructure.integration.NotificationServiceClient;
 import com.tomirapaccioni.botplatform.identity.infrastructure.persistence.PasswordResetTokenRepository;
 import com.tomirapaccioni.botplatform.logging.LoggingUtils;
@@ -37,6 +38,7 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final NotificationServiceClient notificationClient;
     private final PasswordEncoder passwordEncoder;
+    private final AuditClient auditClient;
 
     @Value("${app.frontend.base-url:http://localhost:4200}")
     private String frontendBaseUrl;
@@ -69,6 +71,7 @@ public class AuthServiceImpl implements AuthService {
         }
         User user = userOpt.get();
         userService.updateLastLogin(user.getId());
+        auditClient.record(user.getId(), "login", null, null, null);
         log.info("LOGIN_SUCCESS userId={} email={}", user.getId(), LoggingUtils.maskEmail(user.getEmail()));
         String token = tokenProvider.generateToken(user.getId(), user.getEmail());
         String refreshToken = tokenProvider.generateRefreshToken(user.getId(), user.getEmail());

@@ -1,6 +1,8 @@
 package com.tomirapaccioni.botplatform.subscription.controller;
 
+import com.tomirapaccioni.botplatform.subscription.application.service.InvoiceService;
 import com.tomirapaccioni.botplatform.subscription.application.service.SubscriptionApplicationService;
+import com.tomirapaccioni.botplatform.subscription.domain.Invoice;
 import com.tomirapaccioni.botplatform.subscription.domain.Subscription;
 import com.tomirapaccioni.botplatform.subscription.domain.SubscriptionPlan;
 import com.tomirapaccioni.botplatform.subscription.domain.Usage;
@@ -12,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -21,6 +24,7 @@ import java.util.Map;
 public class SubscriptionController {
 
     private final SubscriptionApplicationService service;
+    private final InvoiceService invoiceService;
 
     @GetMapping("/plans")
     @Operation(summary = "Listar planes disponibles")
@@ -120,19 +124,49 @@ public class SubscriptionController {
     }
 
     @GetMapping("/usage")
+    @Operation(summary = "Uso detallado: mensajes, bots, límites y porcentaje")
     public ResponseEntity<Map<String, Object>> getUsage(@RequestParam(required = false) Long userId) {
         Long resolved = resolveUserId(userId);
         if (resolved == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        int current = service.getCurrentMessageCount(resolved);
-        double percentage = service.getUsagePercentage(resolved);
+        int currentCount = service.getCurrentMessageCount(resolved);
+        double usagePercentage = service.getUsagePercentage(resolved);
+        int botCount = service.getBotCountForUser(resolved);
         return service.getActiveSubscription(resolved)
-                .map(sub -> ResponseEntity.ok(Map.<String, Object>of(
-                        "currentCount", current,
-                        "usagePercentage", percentage,
-                        "plan", sub.getPlan().name(),
-                        "messageLimit", service.getMessageLimit(sub.getPlan())
+                .map(sub -> ResponseEntity.<Map<String, Object>>ok(Map.of(
+                        "currentCount", currentCount,
+                        "messageLimit", service.getMessageLimit(sub.getPlan()),
+                        "botCount", botCount,
+                        "botLimit", service.getBotLimit(sub.getPlan()),
+                        "usagePercentage", usagePercentage,
+                        "plan", sub.getPlan().name()
                 )))
-                .orElse(ResponseEntity.ok(Map.of("currentCount", current, "usagePercentage", 0.0)));
+                .orElse(ResponseEntity.ok(Map.of(
+                        "currentCount", currentCount,
+                        "messageLimit", 0,
+                        "botCount", botCount,
+                        "botLimit", 0,
+                        "usagePercentage", 0.0,
+                        "plan", "NONE"
+                )));
+    }
+
+    @GetMapping("/invoices")
+    @Operation(summary = "Listar facturas del usuario")
+    public ResponseEntity<List<Invoice>> getInvoices() {
+        Long userId = SecurityUtils.getCurrentUserId();
+        if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        List<Invoice> invoices = invoiceService.findByUserId(userId);
+        return ResponseEntity.ok(invoices);
+    }
+
+    @GetMapping("/invoices/{id}")
+    @Operation(summary = "Obtener factura por ID")
+    public ResponseEntity<Invoice> getInvoiceById(@PathVariable Long id) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        return invoiceService.findByIdAndUserId(id, userId)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
     }
 
     private Long resolveUserId(Long paramUserId) {

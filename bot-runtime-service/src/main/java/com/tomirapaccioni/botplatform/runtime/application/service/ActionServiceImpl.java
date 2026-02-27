@@ -77,7 +77,9 @@ public class ActionServiceImpl implements ActionService {
             builder.systemPrompt(botConfig.getSystemPrompt())
                     .temperature(botConfig.getTemperature())
                     .maxTokens(botConfig.getMaxTokens())
-                    .model(botConfig.getModel());
+                    .model(botConfig.getModel())
+                    .ragEnabled(botConfig.getRagEnabled())
+                    .ragTopK(botConfig.getRagTopK());
         } else {
             builder.temperature(0.7).maxTokens(500);
         }

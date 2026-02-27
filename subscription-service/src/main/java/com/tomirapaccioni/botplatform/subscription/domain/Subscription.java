@@ -26,6 +26,9 @@ public class Subscription {
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
+    @Column(name = "organization_id")
+    private Long organizationId;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "plan", nullable = false, length = 50)
     private SubscriptionPlan plan;

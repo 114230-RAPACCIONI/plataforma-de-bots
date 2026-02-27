@@ -1,3 +1,4 @@
+com\tomirapaccioni\botplatform\apikey\config\RestTemplateConfig.class
 com\tomirapaccioni\botplatform\apikey\config\GlobalExceptionHandler.class
 com\tomirapaccioni\botplatform\apikey\controller\ApiKeyController.class
 com\tomirapaccioni\botplatform\apikey\infrastructure\security\SecurityUtils.class
@@ -12,8 +13,10 @@ com\tomirapaccioni\botplatform\apikey\application\dto\ValidateApiKeyResponseDTO$
 com\tomirapaccioni\botplatform\apikey\domain\ApiKey.class
 com\tomirapaccioni\botplatform\apikey\infrastructure\persistence\ApiKeyRepository.class
 com\tomirapaccioni\botplatform\apikey\infrastructure\security\JwtAuthenticationFilter.class
+com\tomirapaccioni\botplatform\apikey\infrastructure\integration\OrganizationClient.class
 com\tomirapaccioni\botplatform\apikey\application\dto\CreateApiKeyResponseDTO$CreateApiKeyResponseDTOBuilder.class
 com\tomirapaccioni\botplatform\apikey\domain\ApiKey$ApiKeyBuilder.class
+com\tomirapaccioni\botplatform\apikey\infrastructure\integration\AuditClient.class
 com\tomirapaccioni\botplatform\apikey\application\dto\CreateApiKeyResponseDTO.class
 com\tomirapaccioni\botplatform\apikey\config\SecurityConfig.class
 com\tomirapaccioni\botplatform\apikey\application\dto\ApiKeyResponseDTO.class

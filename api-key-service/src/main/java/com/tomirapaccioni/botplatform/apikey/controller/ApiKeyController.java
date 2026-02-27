@@ -26,11 +26,12 @@ public class ApiKeyController {
     private final ApiKeyApplicationService service;
 
     @GetMapping
-    @Operation(summary = "Listar API Keys")
-    public ResponseEntity<List<ApiKeyResponseDTO>> getMyApiKeys() {
+    @Operation(summary = "Listar API Keys (personales o de org según X-Organization-Id)")
+    public ResponseEntity<List<ApiKeyResponseDTO>> getMyApiKeys(
+            @RequestHeader(value = "X-Organization-Id", required = false) Long organizationId) {
         Long userId = SecurityUtils.getCurrentUserId();
         if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        List<ApiKeyResponseDTO> list = service.getUserApiKeys(userId).stream()
+        List<ApiKeyResponseDTO> list = service.getUserApiKeys(userId, organizationId).stream()
                 .map(ApiKeyResponseDTO::from)
                 .toList();
         return ResponseEntity.ok(list);
@@ -53,7 +54,7 @@ public class ApiKeyController {
         Long userId = SecurityUtils.getCurrentUserId();
         if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         try {
-            CreateApiKeyResponseDTO response = service.createApiKey(userId, request.getBotId(), request.getName());
+            CreateApiKeyResponseDTO response = service.createApiKey(userId, request.getBotId(), request.getName(), request.getOrganizationId());
             return ResponseEntity.status(HttpStatus.CREATED).body(response);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));

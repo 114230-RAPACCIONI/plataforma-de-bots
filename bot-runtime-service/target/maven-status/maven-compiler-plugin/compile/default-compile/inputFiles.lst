@@ -41,6 +41,7 @@ C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-runtime-service\src\mai
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-runtime-service\src\main\java\com\tomirapaccioni\botplatform\runtime\infrastructure\ai\dto\OpenAIChatResponse.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-runtime-service\src\main\java\com\tomirapaccioni\botplatform\runtime\infrastructure\ai\OpenAIClient.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-runtime-service\src\main\java\com\tomirapaccioni\botplatform\runtime\infrastructure\integration\BotCatalogClient.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-runtime-service\src\main\java\com\tomirapaccioni\botplatform\runtime\infrastructure\integration\KnowledgeClient.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-runtime-service\src\main\java\com\tomirapaccioni\botplatform\runtime\infrastructure\integration\SubscriptionClient.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-runtime-service\src\main\java\com\tomirapaccioni\botplatform\runtime\infrastructure\persistence\ConversationContextRepository.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-runtime-service\src\main\java\com\tomirapaccioni\botplatform\runtime\infrastructure\persistence\JsonMapConverter.java

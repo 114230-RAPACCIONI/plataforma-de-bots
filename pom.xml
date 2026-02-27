@@ -23,5 +23,8 @@
         <module>notification-service</module>
         <module>payment-service</module>
         <module>subscription-service</module>
+        <module>webhook-service</module>
+        <module>audit-service</module>
+        <module>knowledge-service</module>
     </modules>
 </project>

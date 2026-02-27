@@ -1,9 +1,11 @@
 package com.tomirapaccioni.botplatform.botcatalog.controller;
 
+import com.tomirapaccioni.botplatform.botcatalog.application.dto.BotVersionDTO;
 import com.tomirapaccioni.botplatform.botcatalog.application.dto.CreateBotDTO;
 import com.tomirapaccioni.botplatform.botcatalog.application.dto.UpdateBotDTO;
 import com.tomirapaccioni.botplatform.botcatalog.application.service.BotCatalogApplicationService;
 import com.tomirapaccioni.botplatform.botcatalog.domain.Bot;
+import com.tomirapaccioni.botplatform.botcatalog.domain.BotVersion;
 import com.tomirapaccioni.botplatform.botcatalog.infrastructure.security.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -25,11 +27,12 @@ public class UserBotController {
     private final BotCatalogApplicationService botCatalogService;
 
     @GetMapping
-    @Operation(summary = "Listar bots del usuario")
-    public ResponseEntity<List<Bot>> getMyBots() {
+    @Operation(summary = "Listar bots (personales o de organización según X-Organization-Id)")
+    public ResponseEntity<List<Bot>> getMyBots(
+            @RequestHeader(value = "X-Organization-Id", required = false) Long organizationId) {
         Long userId = SecurityUtils.getCurrentUserId();
         if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        return ResponseEntity.ok(botCatalogService.getBotsByUserId(userId));
+        return ResponseEntity.ok(botCatalogService.getBotsByUserId(userId, organizationId));
     }
 
     @GetMapping("/{botId}")
@@ -49,7 +52,7 @@ public class UserBotController {
         if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         Bot created = botCatalogService.createBotForUser(
                 userId, dto.getId(), dto.getName(), dto.getType(),
-                dto.getDescription(), dto.getActive(), dto.getConfig());
+                dto.getDescription(), dto.getActive(), dto.getConfig(), dto.getOrganizationId());
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
@@ -84,5 +87,37 @@ public class UserBotController {
         return botCatalogService.setBotActiveForUser(botId, userId, active)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    @PostMapping("/{botId}/versions/publish")
+    @Operation(summary = "Publicar versión (el runtime usará esta versión)")
+    public ResponseEntity<?> publishVersion(@PathVariable String botId) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        return botCatalogService.publish(botId, userId)
+                .map(v -> ResponseEntity.status(HttpStatus.CREATED).body(BotVersionDTO.from(v)))
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/{botId}/versions")
+    @Operation(summary = "Listar versiones del bot")
+    public ResponseEntity<List<BotVersionDTO>> listVersions(@PathVariable String botId) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        List<BotVersionDTO> list = botCatalogService.listVersions(botId, userId).stream()
+                .map(BotVersionDTO::from)
+                .toList();
+        return ResponseEntity.ok(list);
+    }
+
+    @PutMapping("/{botId}/versions/published")
+    @Operation(summary = "Rollback: establecer qué versión está publicada (versionId en body)")
+    public ResponseEntity<?> setPublishedVersion(@PathVariable String botId, @RequestBody Map<String, Long> body) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        Long versionId = body != null ? body.get("versionId") : null;
+        if (versionId == null) return ResponseEntity.badRequest().body(Map.of("error", "versionId es requerido"));
+        boolean ok = botCatalogService.setPublishedVersion(botId, versionId, userId);
+        return ok ? ResponseEntity.ok(Map.of("message", "Versión publicada actualizada")) : ResponseEntity.notFound().build();
     }
 }

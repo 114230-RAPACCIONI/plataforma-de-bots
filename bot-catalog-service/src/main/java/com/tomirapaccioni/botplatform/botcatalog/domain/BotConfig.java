@@ -41,4 +41,14 @@ public class BotConfig {
 
     @Column(name = "config_max_context_messages")
     private Integer maxContextMessages;
+
+    /** RAG: si true, el runtime inyecta chunks de conocimiento en el prompt. */
+    @Column(name = "config_rag_enabled")
+    @Builder.Default
+    private Boolean ragEnabled = false;
+
+    /** RAG: cantidad de chunks a inyectar (default 5). */
+    @Column(name = "config_rag_top_k")
+    @Builder.Default
+    private Integer ragTopK = 5;
 }

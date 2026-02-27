@@ -4,12 +4,15 @@
     <file url="file://$PROJECT_DIR$/analytics-service/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/api-key-service/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/audit-service/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/bot-catalog-service/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/bot-runtime-service/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/identity-service/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/knowledge-service/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/logging-config/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/notification-service/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/payment-service/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/subscription-service/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/webhook-service/src/main/java" charset="UTF-8" />
   </component>
 </project>

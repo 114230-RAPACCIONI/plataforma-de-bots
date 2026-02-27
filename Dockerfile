@@ -20,6 +20,9 @@ COPY identity-service ./identity-service
 COPY notification-service ./notification-service
 COPY payment-service ./payment-service
 COPY subscription-service ./subscription-service
+COPY webhook-service ./webhook-service
+COPY audit-service ./audit-service
+COPY knowledge-service ./knowledge-service
 
 # -am = also make (logging-config); -pl = solo este servicio
 RUN mvn install -pl ${SERVICE_NAME} -am -DskipTests -B -q

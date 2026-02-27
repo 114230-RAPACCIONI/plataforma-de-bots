@@ -5,10 +5,13 @@ C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\api-key-service\src\main\ja
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\api-key-service\src\main\java\com\tomirapaccioni\botplatform\apikey\application\dto\ValidateApiKeyResponseDTO.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\api-key-service\src\main\java\com\tomirapaccioni\botplatform\apikey\application\service\ApiKeyApplicationService.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\api-key-service\src\main\java\com\tomirapaccioni\botplatform\apikey\config\GlobalExceptionHandler.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\api-key-service\src\main\java\com\tomirapaccioni\botplatform\apikey\config\RestTemplateConfig.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\api-key-service\src\main\java\com\tomirapaccioni\botplatform\apikey\config\SecurityConfig.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\api-key-service\src\main\java\com\tomirapaccioni\botplatform\apikey\controller\ApiKeyController.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\api-key-service\src\main\java\com\tomirapaccioni\botplatform\apikey\controller\InternalController.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\api-key-service\src\main\java\com\tomirapaccioni\botplatform\apikey\domain\ApiKey.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\api-key-service\src\main\java\com\tomirapaccioni\botplatform\apikey\infrastructure\integration\AuditClient.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\api-key-service\src\main\java\com\tomirapaccioni\botplatform\apikey\infrastructure\integration\OrganizationClient.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\api-key-service\src\main\java\com\tomirapaccioni\botplatform\apikey\infrastructure\persistence\ApiKeyRepository.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\api-key-service\src\main\java\com\tomirapaccioni\botplatform\apikey\infrastructure\security\JwtAuthenticationFilter.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\api-key-service\src\main\java\com\tomirapaccioni\botplatform\apikey\infrastructure\security\JwtValidator.java

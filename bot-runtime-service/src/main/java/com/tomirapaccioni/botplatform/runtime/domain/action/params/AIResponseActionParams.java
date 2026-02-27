@@ -15,4 +15,6 @@ public class AIResponseActionParams implements ActionParams {
     private Double temperature;
     private Integer maxTokens;
     private String model;
+    private Boolean ragEnabled;
+    private Integer ragTopK;
 }
