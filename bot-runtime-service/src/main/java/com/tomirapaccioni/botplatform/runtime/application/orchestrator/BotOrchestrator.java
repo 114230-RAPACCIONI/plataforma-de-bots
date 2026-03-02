@@ -14,11 +14,11 @@ import com.tomirapaccioni.botplatform.runtime.domain.intent.Intent;
 import com.tomirapaccioni.botplatform.runtime.domain.intent.IntentEntities;
 import com.tomirapaccioni.botplatform.runtime.domain.intent.IntentResult;
 import com.tomirapaccioni.botplatform.runtime.domain.subscription.Subscription;
-import com.tomirapaccioni.botplatform.runtime.domain.subscription.SubscriptionPlan;
 import com.tomirapaccioni.botplatform.runtime.infrastructure.ai.OpenAIClient;
 import com.tomirapaccioni.botplatform.runtime.infrastructure.ai.dto.IntentDetectionDTO;
 import com.tomirapaccioni.botplatform.runtime.infrastructure.integration.BotCatalogClient;
 import com.tomirapaccioni.botplatform.runtime.infrastructure.integration.SubscriptionClient;
+import com.tomirapaccioni.botplatform.runtime.infrastructure.integration.WebhookClient;
 import com.tomirapaccioni.botplatform.runtime.infrastructure.security.SecurityUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -36,6 +36,7 @@ public class BotOrchestrator {
 
     private final BotCatalogClient botCatalogClient;
     private final SubscriptionClient subscriptionClient;
+    private final WebhookClient webhookClient;
     private final MessageService messageService;
     private final ActionService actionService;
     private final OpenAIClient openAIClient;
@@ -76,7 +77,6 @@ public class BotOrchestrator {
         }
 
         if (!subscriptionClient.canProcessMessage(platformUserId)) {
-            int currentCount = subscriptionClient.getCurrentMessageCount(platformUserId);
             int limit = PlanLimits.getMessageLimit(subscription.getPlan());
             return buildErrorResponse(request.getSessionId(),
                     String.format("Has alcanzado el límite de mensajes de tu plan (%d mensajes/mes).", limit),
@@ -114,6 +114,11 @@ public class BotOrchestrator {
                     .build();
             messageService.addMessage(context, botMessage);
             subscriptionClient.recordMessage(platformUserId);
+            webhookClient.dispatch(platformUserId, "message_processed", Map.of(
+                    "botId", request.getBotId(),
+                    "sessionId", context.getSessionId(),
+                    "userId", request.getUserId()
+            ));
         }
 
         return buildSuccessResponse(context, actionResult, intentResult);

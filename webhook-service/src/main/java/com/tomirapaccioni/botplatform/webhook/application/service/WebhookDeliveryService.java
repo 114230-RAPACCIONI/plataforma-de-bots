@@ -121,4 +121,21 @@ public class WebhookDeliveryService {
     public List<WebhookDelivery> getDeliveriesByEndpointId(Long endpointId, int limit) {
         return deliveryRepository.findByEndpointIdOrderByCreatedAtDesc(endpointId, org.springframework.data.domain.PageRequest.of(0, Math.min(limit, 100)));
     }
+
+    /**
+     * Reintento manual: pone la entrega en PENDING con nextRetryAt=now para que el scheduler la reenvíe.
+     * Solo permitido para entregas FAILED y si el endpoint pertenece al usuario.
+     */
+    @Transactional
+    public boolean retryDelivery(Long deliveryId, Long userId) {
+        if (deliveryId == null || userId == null) return false;
+        WebhookDelivery delivery = deliveryRepository.findById(deliveryId).orElse(null);
+        if (delivery == null || delivery.getStatus() != DeliveryStatus.FAILED) return false;
+        if (endpointService.findByIdAndUserId(delivery.getEndpointId(), userId).isEmpty()) return false;
+        delivery.setStatus(DeliveryStatus.PENDING);
+        delivery.setNextRetryAt(LocalDateTime.now());
+        deliveryRepository.save(delivery);
+        log.info("Webhook delivery manual retry: deliveryId={}, userId={}", deliveryId, userId);
+        return true;
+    }
 }

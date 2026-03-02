@@ -8,6 +8,7 @@ import com.tomirapaccioni.botplatform.botcatalog.domain.BotVersionStatus;
 import com.tomirapaccioni.botplatform.botcatalog.infrastructure.integration.AuditClient;
 import com.tomirapaccioni.botplatform.botcatalog.infrastructure.integration.OrganizationClient;
 import com.tomirapaccioni.botplatform.botcatalog.infrastructure.integration.SubscriptionClient;
+import com.tomirapaccioni.botplatform.botcatalog.infrastructure.integration.WebhookClient;
 import com.tomirapaccioni.botplatform.botcatalog.infrastructure.persistence.BotRepository;
 import com.tomirapaccioni.botplatform.botcatalog.infrastructure.persistence.BotVersionRepository;
 import lombok.RequiredArgsConstructor;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Slf4j
@@ -28,6 +30,7 @@ public class BotCatalogApplicationService {
     private final SubscriptionClient subscriptionClient;
     private final AuditClient auditClient;
     private final OrganizationClient organizationClient;
+    private final WebhookClient webhookClient;
 
     public Optional<Bot> getBotById(String botId) {
         try {
@@ -182,6 +185,7 @@ public class BotCatalogApplicationService {
         bot.setPublishedVersionId(version.getId());
         botRepository.save(bot);
         log.info("Bot published: botId={} version={}", botId, version.getVersionNumber());
+        webhookClient.dispatch(userId, "bot_published", Map.of("botId", botId, "versionNumber", version.getVersionNumber()));
         return Optional.of(version);
     }
 
@@ -202,6 +206,7 @@ public class BotCatalogApplicationService {
         bot.setPublishedVersionId(versionId);
         botRepository.save(bot);
         log.info("Bot published version set: botId={} versionId={}", botId, versionId);
+        webhookClient.dispatch(userId, "bot_version_rollback", Map.of("botId", botId, "versionId", versionId));
         return true;
     }
 }

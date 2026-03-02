@@ -35,8 +35,16 @@ public class BotCatalogClient {
      * Devuelve la cantidad de bots del usuario. 0 si el servicio no está configurado o falla.
      */
     public int getBotCountByUserId(Long userId) {
+        List<Map<String, Object>> bots = getBotsByUserId(userId);
+        return bots != null ? bots.size() : 0;
+    }
+
+    /**
+     * Lista bots del usuario (para desglose de uso). Retorna lista vacía si falla.
+     */
+    public List<Map<String, Object>> getBotsByUserId(Long userId) {
         if (userId == null || botCatalogUrl == null || botCatalogUrl.isBlank()) {
-            return 0;
+            return List.of();
         }
         try {
             String url = botCatalogUrl.trim().replaceAll("/$", "") + "/api/internal/bots/by-user/" + userId;
@@ -51,11 +59,11 @@ public class BotCatalogClient {
                     new ParameterizedTypeReference<>() {}
             );
             if (resp.getStatusCode().is2xxSuccessful() && resp.getBody() != null) {
-                return resp.getBody().size();
+                return resp.getBody();
             }
         } catch (Exception e) {
             log.debug("Error obteniendo bots del usuario {} desde bot-catalog: {}", userId, e.getMessage());
         }
-        return 0;
+        return List.of();
     }
 }

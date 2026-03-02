@@ -6,5 +6,9 @@ package com.tomirapaccioni.botplatform.webhook.domain;
 public enum WebhookEventType {
     message_processed,
     conversation_closed,
-    limit_reached
+    limit_reached,
+    bot_published,
+    bot_version_rollback,
+    plan_upgraded,
+    payment_failed
 }

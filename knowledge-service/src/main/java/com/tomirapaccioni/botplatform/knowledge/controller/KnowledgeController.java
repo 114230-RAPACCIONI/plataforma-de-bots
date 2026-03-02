@@ -1,6 +1,7 @@
 package com.tomirapaccioni.botplatform.knowledge.controller;
 
 import com.tomirapaccioni.botplatform.knowledge.application.dto.AddKnowledgeRequestDTO;
+import com.tomirapaccioni.botplatform.knowledge.application.dto.KnowledgeChunkSummaryDTO;
 import com.tomirapaccioni.botplatform.knowledge.application.service.KnowledgeApplicationService;
 import com.tomirapaccioni.botplatform.knowledge.infrastructure.integration.BotCatalogClient;
 import com.tomirapaccioni.botplatform.knowledge.infrastructure.security.SecurityUtils;
@@ -12,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -39,5 +41,30 @@ public class KnowledgeController {
         }
         int chunksSaved = knowledgeService.addKnowledge(botId, request.getText());
         return ResponseEntity.ok(Map.of("chunksSaved", chunksSaved, "botId", botId));
+    }
+
+    @GetMapping("/{botId}/chunks")
+    @Operation(summary = "Listar chunks de conocimiento del bot (preview, sin embeddings)")
+    public ResponseEntity<?> listChunks(@PathVariable String botId) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        if (!botCatalogClient.isBotOwnedByUser(botId, userId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "No tienes acceso a este bot"));
+        }
+        List<KnowledgeChunkSummaryDTO> list = knowledgeService.listChunks(botId);
+        return ResponseEntity.ok(list);
+    }
+
+    @DeleteMapping("/{botId}/chunks/{chunkId}")
+    @Operation(summary = "Eliminar un chunk de conocimiento")
+    public ResponseEntity<?> deleteChunk(@PathVariable String botId, @PathVariable Long chunkId) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        if (!botCatalogClient.isBotOwnedByUser(botId, userId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        boolean deleted = knowledgeService.deleteChunk(chunkId, botId);
+        if (!deleted) return ResponseEntity.notFound().build();
+        return ResponseEntity.noContent().build();
     }
 }

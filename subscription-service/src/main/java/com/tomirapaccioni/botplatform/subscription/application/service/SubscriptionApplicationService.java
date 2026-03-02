@@ -8,6 +8,7 @@ import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.Au
 import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.BotCatalogClient;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.IdentityClient;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.NotificationClient;
+import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.WebhookClient;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.persistence.SubscriptionRepository;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.persistence.UsageRepository;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Slf4j
@@ -32,6 +34,7 @@ public class SubscriptionApplicationService {
     private final IdentityClient identityClient;
     private final NotificationClient notificationClient;
     private final AuditClient auditClient;
+    private final WebhookClient webhookClient;
 
     @Transactional
     public Subscription createInitialSubscription(Long userId) {
@@ -94,6 +97,7 @@ public class SubscriptionApplicationService {
         sub.setPlan(newPlan);
         Subscription saved = subscriptionRepository.save(sub);
         auditClient.record(userId, "change_plan", "subscription", null, planFrom + "->" + newPlan.name());
+        webhookClient.dispatch(userId, "plan_upgraded", Map.of("plan", newPlan.name(), "previousPlan", planFrom));
         return saved;
     }
 
@@ -115,6 +119,11 @@ public class SubscriptionApplicationService {
     public int getBotCountForUser(Long userId) {
         if (userId == null) return 0;
         return botCatalogClient.getBotCountByUserId(userId);
+    }
+
+    public List<Map<String, Object>> getBotsByUserId(Long userId) {
+        if (userId == null) return List.of();
+        return botCatalogClient.getBotsByUserId(userId);
     }
 
     public int getMessageLimit(SubscriptionPlan plan) {
@@ -168,6 +177,16 @@ public class SubscriptionApplicationService {
         usage.incrementMessageCount();
         usage = usageRepository.save(usage);
         checkAndNotifyLimits(userId, usage.getMessageCount());
+        Optional<Subscription> subOpt = getActiveSubscription(userId);
+        if (subOpt.isPresent()) {
+            int limit = getMessageLimit(subOpt.get().getPlan());
+            if (limit != -1 && usage.getMessageCount() >= limit) {
+                webhookClient.dispatch(userId, "limit_reached", Map.of(
+                        "messageCount", usage.getMessageCount(),
+                        "limit", limit
+                ));
+            }
+        }
         return usage;
     }
 
@@ -206,6 +225,7 @@ public class SubscriptionApplicationService {
         if (user != null && user.email != null) {
             notificationClient.sendSubscriptionActivated(user.email, user.name, plan.name());
         }
+        webhookClient.dispatch(userId, "plan_upgraded", Map.of("plan", plan.name(), "source", "payment"));
         return sub;
     }
 
@@ -219,6 +239,7 @@ public class SubscriptionApplicationService {
                 if (user != null && user.email != null) {
                     notificationClient.sendPaymentFailed(user.email, user.name, sub.getPlan().name());
                 }
+                webhookClient.dispatch(userId, "payment_failed", Map.of("plan", sub.getPlan().name()));
             }
         });
     }

@@ -15,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @RestController
@@ -81,5 +82,15 @@ public class WebhookController {
             return ResponseEntity.notFound().build();
         }
         return ResponseEntity.ok(deliveryService.getDeliveriesByEndpointId(id, limit));
+    }
+
+    @PostMapping("/deliveries/{deliveryId}/retry")
+    @Operation(summary = "Reintentar envío de una entrega fallida")
+    public ResponseEntity<?> retryDelivery(@PathVariable Long deliveryId) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        boolean ok = deliveryService.retryDelivery(deliveryId, userId);
+        if (!ok) return ResponseEntity.notFound().build();
+        return ResponseEntity.accepted().body(Map.of("status", "accepted", "message", "Reintento programado"));
     }
 }

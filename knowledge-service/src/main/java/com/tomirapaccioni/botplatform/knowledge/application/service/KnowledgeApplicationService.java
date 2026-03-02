@@ -1,5 +1,6 @@
 package com.tomirapaccioni.botplatform.knowledge.application.service;
 
+import com.tomirapaccioni.botplatform.knowledge.application.dto.KnowledgeChunkSummaryDTO;
 import com.tomirapaccioni.botplatform.knowledge.domain.KnowledgeChunk;
 import com.tomirapaccioni.botplatform.knowledge.infrastructure.openai.EmbeddingService;
 import com.tomirapaccioni.botplatform.knowledge.infrastructure.persistence.KnowledgeChunkRepository;
@@ -70,5 +71,31 @@ public class KnowledgeApplicationService {
                 .limit(topK)
                 .toList();
         return scored.stream().map(ScoredChunk::content).toList();
+    }
+
+    private static final int PREVIEW_LENGTH = 200;
+
+    public List<KnowledgeChunkSummaryDTO> listChunks(String botId) {
+        if (botId == null || botId.isBlank()) return List.of();
+        return repository.findByBotIdOrderByIdAsc(botId).stream()
+                .map(c -> KnowledgeChunkSummaryDTO.builder()
+                        .id(c.getId())
+                        .preview(c.getContent() != null && c.getContent().length() > PREVIEW_LENGTH
+                                ? c.getContent().substring(0, PREVIEW_LENGTH) + "..."
+                                : c.getContent())
+                        .build())
+                .toList();
+    }
+
+    @Transactional
+    public boolean deleteChunk(Long chunkId, String botId) {
+        if (chunkId == null || botId == null) return false;
+        return repository.findById(chunkId)
+                .filter(c -> botId.equals(c.getBotId()))
+                .map(c -> {
+                    repository.delete(c);
+                    return true;
+                })
+                .orElse(false);
     }
 }
