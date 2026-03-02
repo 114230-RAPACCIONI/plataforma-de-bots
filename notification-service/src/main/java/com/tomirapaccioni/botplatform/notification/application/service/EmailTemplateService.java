@@ -32,6 +32,14 @@ public class EmailTemplateService {
         return EmailContent.builder().subject(subject).htmlBody(htmlBody).build();
     }
 
+    /**
+     * Obtiene el subject para un tipo de notificación. Útil para unificar lógica
+     * (ej. MESSAGE_LIMIT) entre NotificationApplicationService y render.
+     */
+    public String getSubjectFor(NotificationType type, Map<String, Object> variables) {
+        return subjectFor(type, variables);
+    }
+
     private static String templateName(NotificationType type) {
         return switch (type) {
             case VERIFY_EMAIL -> "email/verify-email";

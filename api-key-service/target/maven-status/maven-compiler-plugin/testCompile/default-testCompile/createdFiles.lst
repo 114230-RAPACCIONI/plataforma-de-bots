@@ -1,0 +1,13 @@
+com\tomirapaccioni\botplatform\apikey\controller\ApiKeyControllerTest.class
+com\tomirapaccioni\botplatform\apikey\infrastructure\security\JwtAuthenticationFilterTest.class
+com\tomirapaccioni\botplatform\apikey\infrastructure\security\CurrentUserProviderTest.class
+com\tomirapaccioni\botplatform\apikey\controller\InternalControllerTest.class
+com\tomirapaccioni\botplatform\apikey\domain\ApiKeyTest.class
+com\tomirapaccioni\botplatform\apikey\infrastructure\security\JwtValidatorTest.class
+com\tomirapaccioni\botplatform\apikey\ApiKeyServiceIntegrationTest.class
+com\tomirapaccioni\botplatform\apikey\application\service\ApiKeyApplicationServiceTest.class
+com\tomirapaccioni\botplatform\apikey\config\InternalKeyValidatorTest.class
+com\tomirapaccioni\botplatform\apikey\application\dto\ApiKeyResponseDTOTest.class
+com\tomirapaccioni\botplatform\apikey\infrastructure\integration\AuditClientTest.class
+com\tomirapaccioni\botplatform\apikey\infrastructure\integration\OrganizationClientTest.class
+com\tomirapaccioni\botplatform\apikey\infrastructure\security\SecurityUtilsTest.class

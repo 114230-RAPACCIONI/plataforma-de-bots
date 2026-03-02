@@ -1,0 +1,12 @@
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\test\java\com\tomirapaccioni\botplatform\payment\application\service\PaymentApplicationServiceTest.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\test\java\com\tomirapaccioni\botplatform\payment\controller\PaymentControllerTest.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\test\java\com\tomirapaccioni\botplatform\payment\domain\SubscriptionPlanTest.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\test\java\com\tomirapaccioni\botplatform\payment\infrastructure\identity\IdentityClientTest.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\test\java\com\tomirapaccioni\botplatform\payment\infrastructure\mercadopago\MercadoPagoClientTest.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\test\java\com\tomirapaccioni\botplatform\payment\infrastructure\mercadopago\MercadoPagoWebhookValidatorTest.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\test\java\com\tomirapaccioni\botplatform\payment\infrastructure\mercadopago\PaymentMetadataUtilsTest.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\test\java\com\tomirapaccioni\botplatform\payment\infrastructure\mercadopago\WebhookPayloadParserTest.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\test\java\com\tomirapaccioni\botplatform\payment\infrastructure\security\JwtValidatorTest.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\test\java\com\tomirapaccioni\botplatform\payment\infrastructure\security\SecurityUtilsTest.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\test\java\com\tomirapaccioni\botplatform\payment\infrastructure\subscription\SubscriptionClientTest.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\test\java\com\tomirapaccioni\botplatform\payment\PaymentControllerIntegrationTest.java

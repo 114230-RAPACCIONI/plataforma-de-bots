@@ -4,6 +4,7 @@ C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\mai
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\application\service\BotCatalogApplicationService.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\BotCatalogServiceApplication.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\config\GlobalExceptionHandler.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\config\InternalKeyValidator.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\config\RestTemplateConfig.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\config\SecurityConfig.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\controller\InternalController.java
@@ -16,8 +17,10 @@ C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\mai
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\infrastructure\integration\AuditClient.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\infrastructure\integration\OrganizationClient.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\infrastructure\integration\SubscriptionClient.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\infrastructure\integration\WebhookClient.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\infrastructure\persistence\BotRepository.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\infrastructure\persistence\BotVersionRepository.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\infrastructure\security\CurrentUserProvider.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\infrastructure\security\InternalKeyAuthenticationFilter.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\infrastructure\security\JwtAuthenticationFilter.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-catalog-service\src\main\java\com\tomirapaccioni\botplatform\botcatalog\infrastructure\security\JwtValidator.java

@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ApiKeyController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">api-key-service</a> &gt; <a href="index.source.html" class="el_package">com.tomirapaccioni.botplatform.apikey.controller</a> &gt; <span class="el_source">ApiKeyController.java</span></div><h1>ApiKeyController.java</h1><pre class="source lang-java linenums">package com.tomirapaccioni.botplatform.apikey.controller;
+
+import com.tomirapaccioni.botplatform.apikey.application.dto.ApiKeyResponseDTO;
+import com.tomirapaccioni.botplatform.apikey.application.dto.CreateApiKeyRequestDTO;
+import com.tomirapaccioni.botplatform.apikey.application.dto.CreateApiKeyResponseDTO;
+import com.tomirapaccioni.botplatform.apikey.application.service.ApiKeyApplicationService;
+import com.tomirapaccioni.botplatform.apikey.infrastructure.security.CurrentUserProvider;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+@RestController
+@RequestMapping(&quot;/api/user/api-keys&quot;)
+@RequiredArgsConstructor
+@Tag(name = &quot;API Keys&quot;, description = &quot;CRUD de API Keys del usuario&quot;)
+public class ApiKeyController {
+
+    private final ApiKeyApplicationService service;
+    private final CurrentUserProvider currentUserProvider;
+
+    @GetMapping
+    @Operation(summary = &quot;Listar API Keys (personales o de org según X-Organization-Id)&quot;)
+    public ResponseEntity&lt;List&lt;ApiKeyResponseDTO&gt;&gt; getMyApiKeys(
+            @RequestHeader(value = &quot;X-Organization-Id&quot;, required = false) Long organizationId) {
+<span class="fc" id="L33">        Optional&lt;Long&gt; userIdOpt = getCurrentUserId();</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        if (userIdOpt.isEmpty()) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();</span>
+<span class="fc" id="L35">        Long userId = userIdOpt.get();</span>
+<span class="fc" id="L36">        List&lt;ApiKeyResponseDTO&gt; list = service.getUserApiKeys(userId, organizationId).stream()</span>
+<span class="fc" id="L37">                .map(ApiKeyResponseDTO::from)</span>
+<span class="fc" id="L38">                .toList();</span>
+<span class="fc" id="L39">        return ResponseEntity.ok(list);</span>
+    }
+
+    @GetMapping(&quot;/{keyId}&quot;)
+    @Operation(summary = &quot;Obtener API Key por ID&quot;)
+    public ResponseEntity&lt;ApiKeyResponseDTO&gt; getMyApiKey(@PathVariable Long keyId) {
+<span class="fc" id="L45">        Optional&lt;Long&gt; userIdOpt = getCurrentUserId();</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">        if (userIdOpt.isEmpty()) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();</span>
+<span class="fc" id="L47">        Long userId = userIdOpt.get();</span>
+<span class="fc" id="L48">        return service.getApiKeyById(keyId, userId)</span>
+<span class="fc" id="L49">                .map(ApiKeyResponseDTO::from)</span>
+<span class="fc" id="L50">                .map(ResponseEntity::ok)</span>
+<span class="fc" id="L51">                .orElse(ResponseEntity.notFound().build());</span>
+    }
+
+    @PostMapping
+    @Operation(summary = &quot;Crear API Key&quot;)
+    public ResponseEntity&lt;CreateApiKeyResponseDTO&gt; createApiKey(@Valid @RequestBody CreateApiKeyRequestDTO request) {
+<span class="fc" id="L57">        Optional&lt;Long&gt; userIdOpt = getCurrentUserId();</span>
+<span class="fc bfc" id="L58" title="All 2 branches covered.">        if (userIdOpt.isEmpty()) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();</span>
+<span class="fc" id="L59">        Long userId = userIdOpt.get();</span>
+<span class="fc" id="L60">        CreateApiKeyResponseDTO response = service.createApiKey(userId, request.getBotId(), request.getName(), request.getOrganizationId());</span>
+<span class="fc" id="L61">        return ResponseEntity.status(HttpStatus.CREATED).body(response);</span>
+    }
+
+    @DeleteMapping(&quot;/{keyId}&quot;)
+    @Operation(summary = &quot;Eliminar API Key&quot;)
+    public ResponseEntity&lt;Map&lt;String, String&gt;&gt; deleteApiKey(@PathVariable Long keyId) {
+<span class="fc" id="L67">        Optional&lt;Long&gt; userIdOpt = getCurrentUserId();</span>
+<span class="pc bpc" id="L68" title="1 of 2 branches missed.">        if (userIdOpt.isEmpty()) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();</span>
+<span class="fc" id="L69">        Long userId = userIdOpt.get();</span>
+<span class="fc" id="L70">        boolean deleted = service.deleteApiKey(keyId, userId);</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">        if (deleted) return ResponseEntity.ok(Map.of(&quot;message&quot;, &quot;API Key eliminada exitosamente&quot;));</span>
+<span class="fc" id="L72">        return ResponseEntity.notFound().build();</span>
+    }
+
+    @PostMapping(&quot;/{keyId}/regenerate&quot;)
+    @Operation(summary = &quot;Regenerar API Key&quot;)
+    public ResponseEntity&lt;CreateApiKeyResponseDTO&gt; regenerateApiKey(@PathVariable Long keyId) {
+<span class="fc" id="L78">        Optional&lt;Long&gt; userIdOpt = getCurrentUserId();</span>
+<span class="pc bpc" id="L79" title="1 of 2 branches missed.">        if (userIdOpt.isEmpty()) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();</span>
+<span class="fc" id="L80">        Long userId = userIdOpt.get();</span>
+<span class="fc" id="L81">        CreateApiKeyResponseDTO response = service.regenerateApiKey(keyId, userId);</span>
+<span class="fc" id="L82">        return ResponseEntity.ok(response);</span>
+    }
+
+    @PatchMapping(&quot;/{keyId}/active&quot;)
+    @Operation(summary = &quot;Activar/Desactivar API Key&quot;)
+    public ResponseEntity&lt;?&gt; setApiKeyActive(@PathVariable Long keyId, @RequestBody Map&lt;String, Boolean&gt; body) {
+<span class="fc" id="L88">        Optional&lt;Long&gt; userIdOpt = getCurrentUserId();</span>
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">        if (userIdOpt.isEmpty()) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();</span>
+<span class="pc bpc" id="L90" title="1 of 2 branches missed.">        Boolean active = body != null ? body.get(&quot;active&quot;) : null;</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">        if (active == null) return ResponseEntity.badRequest().body(Map.of(&quot;error&quot;, &quot;El campo 'active' es requerido&quot;));</span>
+<span class="fc" id="L92">        Long userId = userIdOpt.get();</span>
+<span class="fc" id="L93">        return service.setApiKeyActive(keyId, userId, active)</span>
+<span class="fc" id="L94">                .map(ApiKeyResponseDTO::from)</span>
+<span class="fc" id="L95">                .map(ResponseEntity::ok)</span>
+<span class="fc" id="L96">                .orElse(ResponseEntity.notFound().build());</span>
+    }
+
+    private Optional&lt;Long&gt; getCurrentUserId() {
+<span class="fc" id="L100">        Long userId = currentUserProvider.getCurrentUserId();</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        return userId != null ? Optional.of(userId) : Optional.empty();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

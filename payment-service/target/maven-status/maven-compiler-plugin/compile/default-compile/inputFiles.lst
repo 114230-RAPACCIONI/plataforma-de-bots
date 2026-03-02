@@ -1,6 +1,7 @@
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\main\java\com\tomirapaccioni\botplatform\payment\application\dto\CreatePreferenceResult.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\main\java\com\tomirapaccioni\botplatform\payment\application\dto\MeResponseDTO.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\main\java\com\tomirapaccioni\botplatform\payment\application\dto\TransactionDTO.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\main\java\com\tomirapaccioni\botplatform\payment\application\port\CurrentUserProvider.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\main\java\com\tomirapaccioni\botplatform\payment\application\service\PaymentApplicationService.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\main\java\com\tomirapaccioni\botplatform\payment\config\GlobalExceptionHandler.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\main\java\com\tomirapaccioni\botplatform\payment\config\MercadoPagoProperties.java
@@ -11,8 +12,11 @@ C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\main\ja
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\main\java\com\tomirapaccioni\botplatform\payment\infrastructure\identity\IdentityClient.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\main\java\com\tomirapaccioni\botplatform\payment\infrastructure\mercadopago\MercadoPagoClient.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\main\java\com\tomirapaccioni\botplatform\payment\infrastructure\mercadopago\MercadoPagoWebhookValidator.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\main\java\com\tomirapaccioni\botplatform\payment\infrastructure\mercadopago\PaymentMetadataUtils.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\main\java\com\tomirapaccioni\botplatform\payment\infrastructure\mercadopago\WebhookPayloadParser.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\main\java\com\tomirapaccioni\botplatform\payment\infrastructure\security\JwtAuthenticationFilter.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\main\java\com\tomirapaccioni\botplatform\payment\infrastructure\security\JwtValidator.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\main\java\com\tomirapaccioni\botplatform\payment\infrastructure\security\SecurityContextCurrentUserProvider.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\main\java\com\tomirapaccioni\botplatform\payment\infrastructure\security\SecurityUtils.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\main\java\com\tomirapaccioni\botplatform\payment\infrastructure\subscription\SubscriptionClient.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\payment-service\src\main\java\com\tomirapaccioni\botplatform\payment\PaymentServiceApplication.java

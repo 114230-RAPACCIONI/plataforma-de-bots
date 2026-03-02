@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Invoice.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">subscription-service</a> &gt; <a href="index.source.html" class="el_package">com.tomirapaccioni.botplatform.subscription.domain</a> &gt; <span class="el_source">Invoice.java</span></div><h1>Invoice.java</h1><pre class="source lang-java linenums">package com.tomirapaccioni.botplatform.subscription.domain;
+
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = &quot;invoices&quot;, indexes = {
+    @Index(name = &quot;idx_invoice_user_id&quot;, columnList = &quot;user_id&quot;),
+    @Index(name = &quot;idx_invoice_organization_id&quot;, columnList = &quot;organization_id&quot;),
+    @Index(name = &quot;idx_invoice_period&quot;, columnList = &quot;period_start, period_end&quot;)
+}, uniqueConstraints = {
+    @UniqueConstraint(name = &quot;uk_invoice_user_period&quot;, columnNames = {&quot;user_id&quot;, &quot;period_start&quot;})
+})
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class Invoice {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = &quot;organization_id&quot;)
+    private Long organizationId;
+
+    @Column(name = &quot;user_id&quot;, nullable = false)
+    private Long userId;
+
+    @Column(name = &quot;period_start&quot;, nullable = false)
+    private LocalDate periodStart;
+
+    @Column(name = &quot;period_end&quot;, nullable = false)
+    private LocalDate periodEnd;
+
+    @Column(name = &quot;amount&quot;, nullable = false, precision = 19, scale = 2)
+    private BigDecimal amount;
+
+    @Column(name = &quot;currency&quot;, nullable = false, length = 3)
+    @Builder.Default
+    private String currency = &quot;ARS&quot;;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = &quot;status&quot;, nullable = false, length = 20)
+    private InvoiceStatus status;
+
+    @Column(name = &quot;created_at&quot;, nullable = false, updatable = false)
+    private LocalDateTime createdAt;
+
+    @Column(name = &quot;file_path&quot;, length = 500)
+    private String filePath;
+
+    @PrePersist
+    protected void onCreate() {
+<span class="fc bfc" id="L62" title="All 2 branches covered.">        if (createdAt == null) {</span>
+<span class="fc" id="L63">            createdAt = LocalDateTime.now();</span>
+        }
+<span class="fc" id="L65">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

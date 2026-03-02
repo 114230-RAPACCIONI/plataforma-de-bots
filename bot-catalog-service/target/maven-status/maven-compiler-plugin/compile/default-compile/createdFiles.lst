@@ -10,6 +10,8 @@ com\tomirapaccioni\botplatform\botcatalog\domain\BotConfig.class
 com\tomirapaccioni\botplatform\botcatalog\application\dto\UpdateBotDTO.class
 com\tomirapaccioni\botplatform\botcatalog\controller\InternalController.class
 com\tomirapaccioni\botplatform\botcatalog\infrastructure\security\JwtValidator.class
+com\tomirapaccioni\botplatform\botcatalog\config\InternalKeyValidator.class
+com\tomirapaccioni\botplatform\botcatalog\infrastructure\security\CurrentUserProvider.class
 com\tomirapaccioni\botplatform\botcatalog\domain\Bot$BotBuilder.class
 com\tomirapaccioni\botplatform\botcatalog\infrastructure\security\SecurityUtils.class
 com\tomirapaccioni\botplatform\botcatalog\config\RestTemplateConfig.class
@@ -17,6 +19,7 @@ com\tomirapaccioni\botplatform\botcatalog\domain\BotVersion$BotVersionBuilder.cl
 com\tomirapaccioni\botplatform\botcatalog\config\GlobalExceptionHandler.class
 com\tomirapaccioni\botplatform\botcatalog\application\service\BotCatalogApplicationService.class
 com\tomirapaccioni\botplatform\botcatalog\infrastructure\persistence\BotRepository.class
+com\tomirapaccioni\botplatform\botcatalog\infrastructure\integration\WebhookClient.class
 com\tomirapaccioni\botplatform\botcatalog\domain\Bot.class
 com\tomirapaccioni\botplatform\botcatalog\infrastructure\integration\SubscriptionClient.class
 com\tomirapaccioni\botplatform\botcatalog\config\SecurityConfig.class

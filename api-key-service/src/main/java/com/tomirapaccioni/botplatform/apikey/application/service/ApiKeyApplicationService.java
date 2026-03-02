@@ -30,12 +30,13 @@ public class ApiKeyApplicationService {
 
     @Transactional
     public CreateApiKeyResponseDTO createApiKey(Long userId, String botId, String name, Long organizationId) {
-        if (name == null || name.isBlank()) throw new IllegalArgumentException("El nombre de la API Key es requerido");
-        if (organizationId != null && (!organizationClient.isConfigured() || !organizationClient.hasRoleAtLeast(organizationId, userId, "MEMBER")))
-            throw new SecurityException("No tienes permiso para crear API keys en esta organización");
-        String rawApiKey = API_KEY_PREFIX + UUID.randomUUID().toString().replace("-", "");
+        validateCreateApiKeyRequest(name, userId, organizationId);
+        String rawApiKey = generateRawApiKey();
         String keyHash = passwordEncoder.encode(rawApiKey);
-        if (apiKeyRepository.existsByKeyHash(keyHash)) return createApiKey(userId, botId, name, organizationId);
+        while (apiKeyRepository.existsByKeyHash(keyHash)) {
+            rawApiKey = generateRawApiKey();
+            keyHash = passwordEncoder.encode(rawApiKey);
+        }
         ApiKey apiKey = ApiKey.builder()
                 .userId(userId)
                 .organizationId(organizationId)
@@ -51,6 +52,16 @@ public class ApiKeyApplicationService {
                 .keyId(saved.getId())
                 .name(saved.getName())
                 .build();
+    }
+
+    private void validateCreateApiKeyRequest(String name, Long userId, Long organizationId) {
+        if (name == null || name.isBlank()) throw new IllegalArgumentException("El nombre de la API Key es requerido");
+        if (organizationId != null && (!organizationClient.isConfigured() || !organizationClient.hasRoleAtLeast(organizationId, userId, "MEMBER")))
+            throw new SecurityException("No tienes permiso para crear API keys en esta organización");
+    }
+
+    private String generateRawApiKey() {
+        return API_KEY_PREFIX + UUID.randomUUID().toString().replace("-", "");
     }
 
     public Optional<ValidateApiKeyResponseDTO> validateApiKey(String rawKey) {
@@ -109,11 +120,12 @@ public class ApiKeyApplicationService {
         ApiKey key = getApiKeyById(keyId, userId)
                 .filter(k -> canEditApiKey(k, userId))
                 .orElseThrow(() -> new IllegalArgumentException("API Key no encontrada"));
-        String rawApiKey = API_KEY_PREFIX + UUID.randomUUID().toString().replace("-", "");
+        String rawApiKey = generateRawApiKey();
         key.setKeyHash(passwordEncoder.encode(rawApiKey));
         key.setActive(true);
         key.setLastUsedAt(null);
         apiKeyRepository.save(key);
+        auditClient.record(userId, "regenerate_api_key", "api_key", String.valueOf(keyId), key.getName());
         return CreateApiKeyResponseDTO.builder()
                 .apiKey(rawApiKey)
                 .keyId(key.getId())

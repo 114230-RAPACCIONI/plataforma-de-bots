@@ -4,12 +4,14 @@ com\tomirapaccioni\botplatform\identity\domain\OrganizationRole.class
 com\tomirapaccioni\botplatform\identity\domain\UserStatus.class
 com\tomirapaccioni\botplatform\identity\infrastructure\integration\NotificationServiceClient.class
 com\tomirapaccioni\botplatform\identity\infrastructure\persistence\OrganizationMemberRepository.class
+com\tomirapaccioni\botplatform\identity\application\mapper\OrganizationMemberMapper.class
 com\tomirapaccioni\botplatform\identity\application\dto\OnUserRegisteredRequestDTO.class
 com\tomirapaccioni\botplatform\identity\application\dto\CreateOrganizationRequestDTO.class
 com\tomirapaccioni\botplatform\identity\application\service\impl\AuthServiceImpl.class
 com\tomirapaccioni\botplatform\identity\domain\User.class
 com\tomirapaccioni\botplatform\identity\application\dto\LoginRequestDTO.class
 com\tomirapaccioni\botplatform\identity\config\RestTemplateConfig.class
+com\tomirapaccioni\botplatform\identity\domain\OrganizationRoleUtils.class
 com\tomirapaccioni\botplatform\identity\application\service\impl\UserServiceImpl.class
 com\tomirapaccioni\botplatform\identity\application\service\UserService.class
 com\tomirapaccioni\botplatform\identity\application\dto\AuthResponseDTO$AuthResponseDTOBuilder.class

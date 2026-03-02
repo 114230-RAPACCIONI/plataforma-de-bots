@@ -7,7 +7,9 @@ import com.tomirapaccioni.botplatform.notification.domain.Channel;
 import com.tomirapaccioni.botplatform.notification.domain.NotificationRecord;
 import com.tomirapaccioni.botplatform.notification.domain.NotificationStatus;
 import com.tomirapaccioni.botplatform.notification.domain.NotificationType;
+import com.tomirapaccioni.botplatform.notification.application.service.EmailTemplateService;
 import com.tomirapaccioni.botplatform.notification.infrastructure.persistence.NotificationRecordRepository;
+import com.tomirapaccioni.botplatform.notification.infrastructure.retry.Sleeper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -15,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.function.Supplier;
 
 /**
@@ -28,7 +31,9 @@ public class NotificationApplicationService {
 
     private final NotificationRecordRepository repository;
     private final EmailSenderService emailSenderService;
+    private final EmailTemplateService emailTemplateService;
     private final ObjectMapper objectMapper;
+    private final Sleeper sleeper;
 
     @Value("${app.notification.retry.max-attempts:3}")
     private int maxRetryAttempts;
@@ -67,9 +72,8 @@ public class NotificationApplicationService {
 
     @Transactional
     public boolean sendMessageLimit(MessageLimitRequest req) {
-        String subject = req.getUsagePercentage() >= 100.0
-            ? "Límite de mensajes alcanzado - Bot Platform"
-            : "Advertencia: Cerca del límite de mensajes - Bot Platform";
+        Map<String, Object> vars = Map.of("limitReached", req.getUsagePercentage() >= 100.0);
+        String subject = emailTemplateService.getSubjectFor(NotificationType.MESSAGE_LIMIT, vars);
         NotificationRecord record = createRecord(NotificationType.MESSAGE_LIMIT, req.getTo(), subject, req);
         return sendWithRetry(record, () -> emailSenderService.sendMessageLimit(req));
     }
@@ -86,7 +90,7 @@ public class NotificationApplicationService {
             log.warn("Send attempt failed id={} type={} attempt={}/{}", record.getId(), record.getType(), attempt + 1, maxRetryAttempts);
             if (attempt < maxRetryAttempts - 1) {
                 try {
-                    Thread.sleep(retryDelayMs);
+                    sleeper.sleep(retryDelayMs);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     updateAfterSend(record, false, "Interrupted");

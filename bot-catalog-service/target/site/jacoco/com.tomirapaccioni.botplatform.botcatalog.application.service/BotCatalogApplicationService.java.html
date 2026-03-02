@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BotCatalogApplicationService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">bot-catalog-service</a> &gt; <a href="index.source.html" class="el_package">com.tomirapaccioni.botplatform.botcatalog.application.service</a> &gt; <span class="el_source">BotCatalogApplicationService.java</span></div><h1>BotCatalogApplicationService.java</h1><pre class="source lang-java linenums">package com.tomirapaccioni.botplatform.botcatalog.application.service;
+
+import com.tomirapaccioni.botplatform.botcatalog.domain.Bot;
+import com.tomirapaccioni.botplatform.botcatalog.domain.BotConfig;
+import com.tomirapaccioni.botplatform.botcatalog.domain.BotType;
+import com.tomirapaccioni.botplatform.botcatalog.domain.BotVersion;
+import com.tomirapaccioni.botplatform.botcatalog.domain.BotVersionStatus;
+import com.tomirapaccioni.botplatform.botcatalog.infrastructure.integration.AuditClient;
+import com.tomirapaccioni.botplatform.botcatalog.infrastructure.integration.OrganizationClient;
+import com.tomirapaccioni.botplatform.botcatalog.infrastructure.integration.SubscriptionClient;
+import com.tomirapaccioni.botplatform.botcatalog.infrastructure.integration.WebhookClient;
+import com.tomirapaccioni.botplatform.botcatalog.infrastructure.persistence.BotRepository;
+import com.tomirapaccioni.botplatform.botcatalog.infrastructure.persistence.BotVersionRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+<span class="fc" id="L23">@Slf4j</span>
+@Service
+@RequiredArgsConstructor
+public class BotCatalogApplicationService {
+
+    private final BotRepository botRepository;
+    private final BotVersionRepository botVersionRepository;
+    private final SubscriptionClient subscriptionClient;
+    private final AuditClient auditClient;
+    private final OrganizationClient organizationClient;
+    private final WebhookClient webhookClient;
+
+    public Optional&lt;Bot&gt; getBotById(String botId) {
+        try {
+<span class="fc" id="L37">            return botRepository.findById(botId);</span>
+<span class="fc" id="L38">        } catch (Exception e) {</span>
+<span class="fc" id="L39">            log.debug(&quot;Error getBotById {}: {}&quot;, botId, e.getMessage());</span>
+<span class="fc" id="L40">            return Optional.empty();</span>
+        }
+    }
+
+    public boolean isBotActive(String botId) {
+<span class="fc" id="L45">        return getBotById(botId).map(Bot::getActive).orElse(false);</span>
+    }
+
+    /** Config para el runtime: usa la versión publicada si existe, sino el config actual del bot (draft). */
+    public Optional&lt;BotConfig&gt; getBotConfig(String botId) {
+<span class="fc" id="L50">        Optional&lt;Bot&gt; botOpt = getBotById(botId);</span>
+<span class="pc bpc" id="L51" title="1 of 2 branches missed.">        if (botOpt.isEmpty()) return Optional.empty();</span>
+<span class="fc" id="L52">        Bot bot = botOpt.get();</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">        if (bot.getPublishedVersionId() != null) {</span>
+<span class="fc" id="L54">            return botVersionRepository.findByIdAndBotId(bot.getPublishedVersionId(), botId)</span>
+<span class="fc" id="L55">                    .map(BotVersion::toBotConfig);</span>
+        }
+<span class="fc" id="L57">        return Optional.ofNullable(bot.getConfig()).or(() -&gt; Optional.of(BotConfig.builder().build()));</span>
+    }
+
+    /** Lista bots: si organizationId es null, solo personales (user_id = userId, organization_id null). Si organizationId no null, bots de la org (requiere VIEWER+). */
+    public List&lt;Bot&gt; getBotsByUserId(Long userId, Long organizationId) {
+        try {
+<span class="fc bfc" id="L63" title="All 2 branches covered.">            if (organizationId == null) {</span>
+<span class="fc" id="L64">                return botRepository.findByUserIdAndOrganizationIdIsNull(userId);</span>
+            }
+<span class="pc bpc" id="L66" title="1 of 4 branches missed.">            if (!organizationClient.isConfigured() || !organizationClient.hasRoleAtLeast(organizationId, userId, &quot;VIEWER&quot;)) {</span>
+<span class="fc" id="L67">                return List.of();</span>
+            }
+<span class="fc" id="L69">            return botRepository.findByOrganizationId(organizationId);</span>
+<span class="fc" id="L70">        } catch (Exception e) {</span>
+<span class="fc" id="L71">            log.error(&quot;Error getBotsByUserId {} org{}: {}&quot;, userId, organizationId, e.getMessage());</span>
+<span class="fc" id="L72">            return List.of();</span>
+        }
+    }
+
+    /** Compatibilidad: lista solo bots personales. */
+    public List&lt;Bot&gt; getBotsByUserId(Long userId) {
+<span class="nc" id="L78">        return getBotsByUserId(userId, null);</span>
+    }
+
+    /** Acceso si es dueño personal (userId + org null) o tiene VIEWER+ en la org del bot. */
+    public Optional&lt;Bot&gt; getBotByIdAndUserId(String botId, Long userId) {
+        try {
+<span class="fc" id="L84">            Optional&lt;Bot&gt; opt = botRepository.findById(botId);</span>
+<span class="pc bpc" id="L85" title="1 of 2 branches missed.">            if (opt.isEmpty()) return Optional.empty();</span>
+<span class="fc" id="L86">            Bot bot = opt.get();</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">            if (bot.getOrganizationId() == null) {</span>
+<span class="pc bpc" id="L88" title="1 of 4 branches missed.">                return userId != null &amp;&amp; userId.equals(bot.getUserId()) ? opt : Optional.empty();</span>
+            }
+<span class="pc bpc" id="L90" title="1 of 4 branches missed.">            return organizationClient.isConfigured() &amp;&amp; organizationClient.hasRoleAtLeast(bot.getOrganizationId(), userId, &quot;VIEWER&quot;) ? opt : Optional.empty();</span>
+<span class="fc" id="L91">        } catch (Exception e) {</span>
+<span class="fc" id="L92">            log.debug(&quot;Error getBotByIdAndUserId {} {}: {}&quot;, botId, userId, e.getMessage());</span>
+<span class="fc" id="L93">            return Optional.empty();</span>
+        }
+    }
+
+    private boolean canEditBot(Bot bot, Long userId) {
+<span class="pc bpc" id="L98" title="1 of 2 branches missed.">        if (userId == null) return false;</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">        if (bot.getOrganizationId() == null) return userId.equals(bot.getUserId());</span>
+<span class="pc bpc" id="L100" title="1 of 4 branches missed.">        return organizationClient.isConfigured() &amp;&amp; organizationClient.hasRoleAtLeast(bot.getOrganizationId(), userId, &quot;MEMBER&quot;);</span>
+    }
+
+    @Transactional
+    public Bot createBotForUser(Long userId, String botId, String name, BotType type,
+                                String description, Boolean active, BotConfig config, Long organizationId) {
+<span class="fc" id="L106">        validateCreateBotRequest(userId, botId, organizationId);</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">        if (config == null) {</span>
+<span class="fc" id="L108">            config = BotConfig.builder().build();</span>
+        }
+<span class="fc" id="L110">        Bot bot = buildBotEntity(botId, name, type, description, active, config, userId, organizationId);</span>
+<span class="fc" id="L111">        Bot saved = botRepository.save(bot);</span>
+<span class="fc" id="L112">        auditClient.record(userId, &quot;create_bot&quot;, &quot;bot&quot;, botId, name);</span>
+<span class="fc" id="L113">        return saved;</span>
+    }
+
+    void validateCreateBotRequest(Long userId, String botId, Long organizationId) {
+<span class="fc bfc" id="L117" title="All 4 branches covered.">        if (botId == null || botId.isBlank()) {</span>
+<span class="fc" id="L118">            throw new IllegalArgumentException(&quot;El ID del bot es requerido&quot;);</span>
+        }
+<span class="pc bpc" id="L120" title="1 of 6 branches missed.">        if (organizationId != null &amp;&amp; (!organizationClient.isConfigured() || !organizationClient.hasRoleAtLeast(organizationId, userId, &quot;MEMBER&quot;))) {</span>
+<span class="fc" id="L121">            throw new SecurityException(&quot;No tienes permiso para crear bots en esta organización&quot;);</span>
+        }
+<span class="fc" id="L123">        int currentCount = getBotsByUserId(userId, null).size();</span>
+<span class="fc bfc" id="L124" title="All 2 branches covered.">        if (!subscriptionClient.canCreateBot(userId, currentCount)) {</span>
+<span class="fc" id="L125">            throw new IllegalStateException(</span>
+                    &quot;Has alcanzado el límite de bots de tu plan. Actualizá tu suscripción para crear más bots.&quot;);
+        }
+<span class="fc bfc" id="L128" title="All 2 branches covered.">        if (botRepository.existsById(botId)) {</span>
+<span class="fc" id="L129">            throw new IllegalArgumentException(&quot;Ya existe un bot con ID: &quot; + botId);</span>
+        }
+<span class="fc" id="L131">    }</span>
+
+    Bot buildBotEntity(String botId, String name, BotType type, String description, Boolean active,
+                      BotConfig config, Long userId, Long organizationId) {
+<span class="fc" id="L135">        return Bot.builder()</span>
+<span class="fc" id="L136">                .id(botId)</span>
+<span class="fc" id="L137">                .name(name)</span>
+<span class="fc" id="L138">                .type(type)</span>
+<span class="fc" id="L139">                .description(description)</span>
+<span class="fc bfc" id="L140" title="All 2 branches covered.">                .active(active != null ? active : true)</span>
+<span class="fc" id="L141">                .config(config)</span>
+<span class="fc" id="L142">                .userId(userId)</span>
+<span class="fc" id="L143">                .organizationId(organizationId)</span>
+<span class="fc" id="L144">                .build();</span>
+    }
+
+    @Transactional
+    public Optional&lt;Bot&gt; updateBotForUser(String botId, Long userId, String name, BotType type,
+                                           String description, Boolean active, BotConfig config) {
+<span class="fc" id="L150">        Optional&lt;Bot&gt; opt = getBotByIdAndUserId(botId, userId);</span>
+<span class="fc bfc" id="L151" title="All 4 branches covered.">        if (opt.isEmpty() || !canEditBot(opt.get(), userId)) return Optional.empty();</span>
+<span class="fc" id="L152">        Bot bot = opt.get();</span>
+<span class="pc bpc" id="L153" title="1 of 2 branches missed.">        if (name != null) bot.setName(name);</span>
+<span class="fc bfc" id="L154" title="All 2 branches covered.">        if (type != null) bot.setType(type);</span>
+<span class="fc bfc" id="L155" title="All 2 branches covered.">        if (description != null) bot.setDescription(description);</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">        if (active != null) bot.setActive(active);</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">        if (config != null) bot.setConfig(config);</span>
+<span class="fc" id="L158">        Bot saved = botRepository.save(bot);</span>
+<span class="fc" id="L159">        auditClient.record(userId, &quot;update_bot&quot;, &quot;bot&quot;, botId, name);</span>
+<span class="fc" id="L160">        return Optional.of(saved);</span>
+    }
+
+    @Transactional
+    public boolean deleteBotForUser(String botId, Long userId) {
+<span class="fc" id="L165">        Optional&lt;Bot&gt; opt = getBotByIdAndUserId(botId, userId);</span>
+<span class="pc bpc" id="L166" title="1 of 4 branches missed.">        if (opt.isEmpty() || !canEditBot(opt.get(), userId)) return false;</span>
+<span class="fc" id="L167">        auditClient.record(userId, &quot;delete_bot&quot;, &quot;bot&quot;, botId, null);</span>
+<span class="fc" id="L168">        botRepository.deleteById(botId);</span>
+<span class="fc" id="L169">        return true;</span>
+    }
+
+    @Transactional
+    public Optional&lt;Bot&gt; setBotActiveForUser(String botId, Long userId, boolean active) {
+<span class="fc" id="L174">        Optional&lt;Bot&gt; opt = getBotByIdAndUserId(botId, userId);</span>
+<span class="pc bpc" id="L175" title="3 of 4 branches missed.">        if (opt.isEmpty() || !canEditBot(opt.get(), userId)) return Optional.empty();</span>
+<span class="nc" id="L176">        Bot bot = opt.get();</span>
+<span class="nc" id="L177">        bot.setActive(active);</span>
+<span class="nc" id="L178">        return Optional.of(botRepository.save(bot));</span>
+    }
+
+    /** Publicar: crea una versión PUBLISHED con el config actual del bot y la marca como publicada. */
+    @Transactional
+    public Optional&lt;BotVersion&gt; publish(String botId, Long userId) {
+<span class="fc" id="L184">        Optional&lt;Bot&gt; opt = getBotByIdAndUserId(botId, userId);</span>
+<span class="pc bpc" id="L185" title="1 of 4 branches missed.">        if (opt.isEmpty() || !canEditBot(opt.get(), userId)) return Optional.empty();</span>
+<span class="fc" id="L186">        Bot bot = opt.get();</span>
+<span class="pc bpc" id="L187" title="1 of 2 branches missed.">        BotConfig config = bot.getConfig() != null ? bot.getConfig() : BotConfig.builder().build();</span>
+<span class="fc" id="L188">        int nextVersion = computeNextVersionNumber(botId);</span>
+<span class="fc" id="L189">        BotVersion version = BotVersion.fromConfig(botId, nextVersion, BotVersionStatus.PUBLISHED, config);</span>
+<span class="fc" id="L190">        version = botVersionRepository.save(version);</span>
+<span class="fc" id="L191">        bot.setPublishedVersionId(version.getId());</span>
+<span class="fc" id="L192">        botRepository.save(bot);</span>
+<span class="fc" id="L193">        log.info(&quot;Bot published: botId={} version={}&quot;, botId, version.getVersionNumber());</span>
+<span class="fc" id="L194">        webhookClient.dispatch(userId, &quot;bot_published&quot;, Map.of(&quot;botId&quot;, botId, &quot;versionNumber&quot;, version.getVersionNumber()));</span>
+<span class="fc" id="L195">        return Optional.of(version);</span>
+    }
+
+    /** Lista versiones del bot (para rollback/ver historial). */
+    public List&lt;BotVersion&gt; listVersions(String botId, Long userId) {
+<span class="fc bfc" id="L200" title="All 2 branches covered.">        if (getBotByIdAndUserId(botId, userId).isEmpty()) return List.of();</span>
+<span class="fc" id="L201">        return botVersionRepository.findByBotIdOrderByVersionNumberDesc(botId);</span>
+    }
+
+    /** Rollback: usar una versión anterior como publicada. */
+    @Transactional
+    public boolean setPublishedVersion(String botId, Long versionId, Long userId) {
+<span class="fc" id="L207">        Optional&lt;Bot&gt; botOpt = getBotByIdAndUserId(botId, userId);</span>
+<span class="pc bpc" id="L208" title="2 of 4 branches missed.">        if (botOpt.isEmpty() || !canEditBot(botOpt.get(), userId)) return false;</span>
+<span class="fc" id="L209">        Optional&lt;BotVersion&gt; versionOpt = botVersionRepository.findByIdAndBotId(versionId, botId);</span>
+<span class="fc bfc" id="L210" title="All 2 branches covered.">        if (versionOpt.isEmpty()) return false;</span>
+<span class="fc" id="L211">        Bot bot = botOpt.get();</span>
+<span class="fc" id="L212">        bot.setPublishedVersionId(versionId);</span>
+<span class="fc" id="L213">        botRepository.save(bot);</span>
+<span class="fc" id="L214">        log.info(&quot;Bot published version set: botId={} versionId={}&quot;, botId, versionId);</span>
+<span class="fc" id="L215">        webhookClient.dispatch(userId, &quot;bot_version_rollback&quot;, Map.of(&quot;botId&quot;, botId, &quot;versionId&quot;, versionId));</span>
+<span class="fc" id="L216">        return true;</span>
+    }
+
+    int computeNextVersionNumber(String botId) {
+<span class="fc" id="L220">        return botVersionRepository.findByBotIdOrderByVersionNumberDesc(botId).stream()</span>
+<span class="fc" id="L221">                .mapToInt(BotVersion::getVersionNumber)</span>
+<span class="fc" id="L222">                .max()</span>
+<span class="fc" id="L223">                .orElse(0) + 1;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

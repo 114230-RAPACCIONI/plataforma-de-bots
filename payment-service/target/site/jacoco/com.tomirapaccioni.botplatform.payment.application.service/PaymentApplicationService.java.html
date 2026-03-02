@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PaymentApplicationService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">payment-service</a> &gt; <a href="index.source.html" class="el_package">com.tomirapaccioni.botplatform.payment.application.service</a> &gt; <span class="el_source">PaymentApplicationService.java</span></div><h1>PaymentApplicationService.java</h1><pre class="source lang-java linenums">package com.tomirapaccioni.botplatform.payment.application.service;
+
+import com.tomirapaccioni.botplatform.payment.application.dto.CreatePreferenceResult;
+import com.tomirapaccioni.botplatform.payment.application.dto.TransactionDTO;
+import com.tomirapaccioni.botplatform.payment.domain.SubscriptionPlan;
+import com.tomirapaccioni.botplatform.payment.infrastructure.identity.IdentityClient;
+import com.tomirapaccioni.botplatform.payment.infrastructure.mercadopago.MercadoPagoClient;
+import com.tomirapaccioni.botplatform.payment.infrastructure.mercadopago.MercadoPagoWebhookValidator;
+import com.tomirapaccioni.botplatform.payment.infrastructure.mercadopago.PaymentMetadataUtils;
+import com.tomirapaccioni.botplatform.payment.infrastructure.mercadopago.WebhookPayloadParser;
+import com.tomirapaccioni.botplatform.payment.infrastructure.subscription.SubscriptionClient;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+import java.util.Map;
+
+<span class="fc" id="L18">@Slf4j</span>
+@Service
+@RequiredArgsConstructor
+public class PaymentApplicationService {
+
+    private final MercadoPagoClient mercadoPagoClient;
+    private final MercadoPagoWebhookValidator webhookValidator;
+    private final IdentityClient identityClient;
+    private final SubscriptionClient subscriptionClient;
+
+    public CreatePreferenceResult createPreference(Long userId, SubscriptionPlan plan, String backUrl, String bearerToken) {
+<span class="fc bfc" id="L29" title="All 2 branches covered.">        if (plan == SubscriptionPlan.FREE) {</span>
+<span class="fc" id="L30">            throw new IllegalArgumentException(&quot;El plan FREE no requiere pago&quot;);</span>
+        }
+<span class="fc" id="L32">        var me = identityClient.getMe(bearerToken);</span>
+<span class="pc bpc" id="L33" title="1 of 6 branches missed.">        if (me == null || me.getEmail() == null || me.getEmail().isBlank()) {</span>
+<span class="fc" id="L34">            throw new IllegalArgumentException(&quot;No se pudo obtener el email del usuario&quot;);</span>
+        }
+<span class="pc bpc" id="L36" title="1 of 4 branches missed.">        String effectiveBackUrl = (backUrl == null || backUrl.isBlank()) ? null : backUrl;</span>
+<span class="fc" id="L37">        String initPoint = mercadoPagoClient.createPreapproval(userId, plan, me.getEmail(), effectiveBackUrl);</span>
+<span class="fc" id="L38">        return CreatePreferenceResult.builder()</span>
+<span class="fc" id="L39">                .preferenceUrl(initPoint)</span>
+<span class="fc" id="L40">                .plan(plan.name())</span>
+<span class="fc" id="L41">                .amount(plan.getPrice().toString())</span>
+<span class="fc" id="L42">                .currency(&quot;ARS&quot;)</span>
+<span class="fc" id="L43">                .build();</span>
+    }
+
+    public Map&lt;String, String&gt; processWebhook(Map&lt;String, Object&gt; payload, String xSignature, String xRequestId) {
+<span class="fc" id="L47">        String dataId = WebhookPayloadParser.extractDataId(payload);</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        if (!webhookValidator.validate(xSignature, xRequestId, dataId)) {</span>
+<span class="fc" id="L49">            log.warn(&quot;Webhook rechazado: firma inválida&quot;);</span>
+<span class="fc" id="L50">            return Map.of(&quot;status&quot;, &quot;error&quot;, &quot;message&quot;, &quot;Invalid webhook signature&quot;);</span>
+        }
+<span class="fc" id="L52">        String type = WebhookPayloadParser.extractType(payload);</span>
+<span class="fc" id="L53">        String id = dataId;</span>
+<span class="fc" id="L54">        log.info(&quot;Webhook: type={}, id={}&quot;, type, id);</span>
+
+<span class="pc bpc" id="L56" title="1 of 4 branches missed.">        if (&quot;subscription_preapproval&quot;.equals(type) &amp;&amp; id != null) {</span>
+<span class="fc" id="L57">            processSubscriptionNotification(id);</span>
+<span class="pc bpc" id="L58" title="2 of 4 branches missed.">        } else if (&quot;payment&quot;.equals(type) &amp;&amp; id != null) {</span>
+<span class="fc" id="L59">            TransactionDTO tx = mercadoPagoClient.getPaymentStatus(id);</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">            if (tx != null) {</span>
+<span class="fc" id="L61">                processPaymentNotification(tx);</span>
+            }
+        }
+<span class="fc" id="L64">        return Map.of(&quot;status&quot;, &quot;ok&quot;, &quot;message&quot;, &quot;Webhook procesado&quot;);</span>
+    }
+
+    public void processCallback(String preapprovalId, String paymentId) {
+<span class="fc bfc" id="L68" title="All 2 branches covered.">        if (preapprovalId != null) {</span>
+<span class="fc" id="L69">            processSubscriptionNotification(preapprovalId);</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">        } else if (paymentId != null) {</span>
+<span class="fc" id="L71">            TransactionDTO tx = mercadoPagoClient.getPaymentStatus(paymentId);</span>
+<span class="pc bpc" id="L72" title="1 of 2 branches missed.">            if (tx != null) processPaymentNotification(tx);</span>
+        }
+<span class="fc" id="L74">    }</span>
+
+    /**
+     * Obtiene el estado de un pago. Si currentUserId no es null, valida que el pago pertenezca al usuario (vía metadata en MP).
+     */
+    public TransactionDTO getPaymentStatus(String paymentId, Long currentUserId) {
+<span class="fc" id="L80">        TransactionDTO tx = mercadoPagoClient.getPaymentStatus(paymentId);</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        if (tx == null) return null;</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        if (currentUserId != null) {</span>
+<span class="fc" id="L83">            Map&lt;String, Object&gt; metadata = mercadoPagoClient.getPaymentMetadata(paymentId);</span>
+<span class="pc bpc" id="L84" title="1 of 4 branches missed.">            if (metadata != null &amp;&amp; metadata.containsKey(&quot;user_id&quot;)) {</span>
+<span class="fc" id="L85">                Long metaUserId = PaymentMetadataUtils.extractUserId(metadata);</span>
+<span class="pc bpc" id="L86" title="1 of 4 branches missed.">                if (metaUserId == null || !metaUserId.equals(currentUserId)) {</span>
+<span class="fc" id="L87">                    log.warn(&quot;GET status: payment {} no pertenece al usuario {}&quot;, paymentId, currentUserId);</span>
+<span class="fc" id="L88">                    return null;</span>
+                }
+            }
+        }
+<span class="fc" id="L92">        return tx;</span>
+    }
+
+    public boolean isConfigured() {
+<span class="fc" id="L96">        return mercadoPagoClient.isConfigured();</span>
+    }
+
+    private void processSubscriptionNotification(String preapprovalId) {
+<span class="fc" id="L100">        String externalRef = mercadoPagoClient.getPreapprovalExternalReference(preapprovalId);</span>
+<span class="fc bfc" id="L101" title="All 4 branches covered.">        if (externalRef == null || !externalRef.startsWith(&quot;user_&quot;)) {</span>
+<span class="fc" id="L102">            log.warn(&quot;External reference inválida para preapproval {}&quot;, preapprovalId);</span>
+<span class="fc" id="L103">            return;</span>
+        }
+        try {
+<span class="fc" id="L106">            String[] parts = externalRef.split(&quot;_plan_&quot;);</span>
+<span class="pc bpc" id="L107" title="1 of 2 branches missed.">            if (parts.length != 2) return;</span>
+<span class="fc" id="L108">            Long userId = Long.parseLong(parts[0].replace(&quot;user_&quot;, &quot;&quot;));</span>
+<span class="fc" id="L109">            SubscriptionPlan plan = SubscriptionPlan.valueOf(parts[1]);</span>
+<span class="fc" id="L110">            subscriptionClient.onPaymentApproved(userId, plan, preapprovalId);</span>
+<span class="fc" id="L111">        } catch (Exception e) {</span>
+<span class="fc" id="L112">            log.error(&quot;Error procesando suscripción {}: {}&quot;, preapprovalId, e.getMessage(), e);</span>
+<span class="fc" id="L113">        }</span>
+<span class="fc" id="L114">    }</span>
+
+    private void processPaymentNotification(TransactionDTO transaction) {
+<span class="fc" id="L117">        Map&lt;String, Object&gt; metadata = mercadoPagoClient.getPaymentMetadata(transaction.getTransactionId());</span>
+<span class="pc bpc" id="L118" title="2 of 4 branches missed.">        if (metadata == null || metadata.isEmpty()) {</span>
+<span class="nc" id="L119">            log.warn(&quot;Sin metadata para pago {}&quot;, transaction.getTransactionId());</span>
+<span class="nc" id="L120">            return;</span>
+        }
+<span class="fc" id="L122">        Long userId = PaymentMetadataUtils.extractUserId(metadata);</span>
+<span class="fc" id="L123">        SubscriptionPlan plan = PaymentMetadataUtils.extractPlan(metadata);</span>
+<span class="pc bpc" id="L124" title="2 of 4 branches missed.">        if (userId == null || plan == null) {</span>
+<span class="nc" id="L125">            log.warn(&quot;Metadata incompleto para pago {}&quot;, transaction.getTransactionId());</span>
+<span class="nc" id="L126">            return;</span>
+        }
+<span class="fc bfc" id="L128" title="All 2 branches covered.">        if (&quot;COMPLETED&quot;.equals(transaction.getStatus())) {</span>
+<span class="fc" id="L129">            subscriptionClient.onPaymentApproved(userId, plan, transaction.getTransactionId());</span>
+<span class="pc bpc" id="L130" title="2 of 6 branches missed.">        } else if (&quot;FAILED&quot;.equals(transaction.getStatus()) || &quot;REJECTED&quot;.equals(transaction.getStatus()) || &quot;CANCELLED&quot;.equals(transaction.getStatus())) {</span>
+<span class="fc" id="L131">            subscriptionClient.onPaymentFailed(userId, transaction.getTransactionId());</span>
+        }
+<span class="fc" id="L133">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

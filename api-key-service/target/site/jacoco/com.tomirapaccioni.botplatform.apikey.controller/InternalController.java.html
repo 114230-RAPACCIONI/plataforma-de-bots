@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>InternalController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">api-key-service</a> &gt; <a href="index.source.html" class="el_package">com.tomirapaccioni.botplatform.apikey.controller</a> &gt; <span class="el_source">InternalController.java</span></div><h1>InternalController.java</h1><pre class="source lang-java linenums">package com.tomirapaccioni.botplatform.apikey.controller;
+
+import com.tomirapaccioni.botplatform.apikey.application.service.ApiKeyApplicationService;
+import com.tomirapaccioni.botplatform.apikey.config.InternalKeyValidator;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+
+@RestController
+@RequestMapping(&quot;/api/internal&quot;)
+@RequiredArgsConstructor
+public class InternalController {
+
+    private final ApiKeyApplicationService service;
+    private final InternalKeyValidator internalKeyValidator;
+
+    @PostMapping(&quot;/validate&quot;)
+    public ResponseEntity&lt;?&gt; validateApiKey(
+            @RequestBody Map&lt;String, String&gt; body,
+            @RequestHeader(value = &quot;X-Internal-Key&quot;, required = false) String key) {
+<span class="fc bfc" id="L24" title="All 2 branches covered.">        if (!internalKeyValidator.isValid(key)) {</span>
+<span class="fc" id="L25">            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(&quot;error&quot;, &quot;Invalid or missing X-Internal-Key&quot;));</span>
+        }
+<span class="pc bpc" id="L27" title="1 of 2 branches missed.">        String apiKey = body != null ? body.get(&quot;apiKey&quot;) : null;</span>
+<span class="fc bfc" id="L28" title="All 4 branches covered.">        if (apiKey == null || apiKey.isBlank()) {</span>
+<span class="fc" id="L29">            return ResponseEntity.badRequest().body(Map.of(&quot;error&quot;, &quot;apiKey required&quot;));</span>
+        }
+<span class="fc" id="L31">        return service.validateApiKey(apiKey.trim())</span>
+<span class="fc" id="L32">                .map(ResponseEntity::ok)</span>
+<span class="fc" id="L33">                .orElse(ResponseEntity.notFound().build());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

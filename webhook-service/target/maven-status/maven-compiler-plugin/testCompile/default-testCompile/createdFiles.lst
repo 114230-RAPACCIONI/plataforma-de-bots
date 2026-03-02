@@ -1,0 +1,9 @@
+com\tomirapaccioni\botplatform\webhook\controller\InternalControllerTest.class
+com\tomirapaccioni\botplatform\webhook\service\WebhookDeliveryServiceTest.class
+com\tomirapaccioni\botplatform\webhook\client\WebhookHttpClientTest.class
+com\tomirapaccioni\botplatform\webhook\controller\WebhookControllerTest.class
+com\tomirapaccioni\botplatform\webhook\service\WebhookEndpointServiceTest.class
+com\tomirapaccioni\botplatform\webhook\config\security\JwtAuthenticationFilterTest.class
+com\tomirapaccioni\botplatform\webhook\config\security\JwtValidatorTest.class
+com\tomirapaccioni\botplatform\webhook\service\InternalWebhookDispatchRequestParserTest.class
+com\tomirapaccioni\botplatform\webhook\integration\WebhookEndpointsIntegrationTest.class

@@ -1,0 +1,263 @@
+package com.tomirapaccioni.botplatform.webhook.service;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tomirapaccioni.botplatform.webhook.client.WebhookHttpClient;
+import com.tomirapaccioni.botplatform.webhook.config.WebhookRetryProperties;
+import com.tomirapaccioni.botplatform.webhook.domain.DeliveryStatus;
+import com.tomirapaccioni.botplatform.webhook.domain.WebhookDelivery;
+import com.tomirapaccioni.botplatform.webhook.domain.WebhookEndpoint;
+import com.tomirapaccioni.botplatform.webhook.domain.WebhookEventType;
+import com.tomirapaccioni.botplatform.webhook.repository.WebhookDeliveryRepository;
+import com.tomirapaccioni.botplatform.webhook.repository.WebhookEndpointRepository;
+import com.tomirapaccioni.botplatform.webhook.service.signature.SignatureService;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.time.*;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+@DisplayName("WebhookDeliveryService")
+class WebhookDeliveryServiceTest {
+
+    @Mock
+    private WebhookEndpointService endpointService;
+    @Mock
+    private WebhookEndpointRepository endpointRepository;
+    @Mock
+    private WebhookDeliveryRepository deliveryRepository;
+    @Mock
+    private WebhookHttpClient webhookHttpClient;
+    @Mock
+    private SignatureService signatureService;
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    @Captor
+    private ArgumentCaptor<WebhookDelivery> deliveryCaptor;
+
+    @Test
+    @DisplayName("dispatchEvent - endpoints vacío -> no guarda deliveries")
+    void dispatchEvent_noEndpoints_doesNotSave() {
+        // Given
+        Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
+        WebhookRetryProperties props = new WebhookRetryProperties();
+        WebhookDeliveryService service = new WebhookDeliveryService(
+                endpointService, endpointRepository, deliveryRepository, webhookHttpClient,
+                signatureService, objectMapper, clock, props
+        );
+        when(endpointService.findActiveByUserIdAndEvent(10L, WebhookEventType.bot_published)).thenReturn(List.of());
+
+        // When
+        service.dispatchEvent(10L, WebhookEventType.bot_published, Map.of("k", "v"));
+
+        // Then
+        verify(deliveryRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("dispatchEvent - endpoints con 2 registros -> crea 2 deliveries PENDING")
+    void dispatchEvent_twoEndpoints_createsTwoDeliveries() {
+        // Given
+        Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
+        WebhookRetryProperties props = new WebhookRetryProperties();
+        WebhookDeliveryService service = new WebhookDeliveryService(
+                endpointService, endpointRepository, deliveryRepository, webhookHttpClient,
+                signatureService, objectMapper, clock, props
+        );
+        WebhookEndpoint ep1 = WebhookEndpoint.builder().id(1L).secret("s1").url("u1").build();
+        WebhookEndpoint ep2 = WebhookEndpoint.builder().id(2L).secret("s2").url("u2").build();
+        when(endpointService.findActiveByUserIdAndEvent(10L, WebhookEventType.bot_published)).thenReturn(List.of(ep1, ep2));
+
+        // When
+        service.dispatchEvent(10L, WebhookEventType.bot_published, Map.of("k", "v"));
+
+        // Then
+        verify(deliveryRepository, times(2)).save(deliveryCaptor.capture());
+        assertThat(deliveryCaptor.getAllValues())
+                .allSatisfy(d -> {
+                    assertThat(d.getStatus()).isEqualTo(DeliveryStatus.PENDING);
+                    assertThat(d.getRetryCount()).isEqualTo(0);
+                    assertThat(d.getEventType()).isEqualTo(WebhookEventType.bot_published);
+                    assertThat(d.getPayload()).contains("\"event\":\"bot_published\"");
+                });
+    }
+
+    @Test
+    @DisplayName("attemptDelivery - endpoint inexistente -> marca FAILED y guarda")
+    void attemptDelivery_endpointNotFound_marksFailed() {
+        // Given
+        Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
+        WebhookRetryProperties props = new WebhookRetryProperties();
+        WebhookDeliveryService service = new WebhookDeliveryService(
+                endpointService, endpointRepository, deliveryRepository, webhookHttpClient,
+                signatureService, objectMapper, clock, props
+        );
+        WebhookDelivery delivery = WebhookDelivery.builder()
+                .id(5L)
+                .endpointId(999L)
+                .eventType(WebhookEventType.bot_published)
+                .payload("{\"x\":1}")
+                .status(DeliveryStatus.PENDING)
+                .retryCount(0)
+                .build();
+        when(endpointRepository.findById(999L)).thenReturn(Optional.empty());
+
+        // When
+        service.attemptDelivery(delivery, LocalDateTime.now(clock));
+
+        // Then
+        verify(deliveryRepository).save(deliveryCaptor.capture());
+        assertThat(deliveryCaptor.getValue().getStatus()).isEqualTo(DeliveryStatus.FAILED);
+        assertThat(deliveryCaptor.getValue().getErrorMessage()).isEqualTo("Endpoint not found");
+    }
+
+    @Test
+    @DisplayName("attemptDelivery - HTTP OK -> marca SENT con responseCode y sentAt")
+    void attemptDelivery_success_marksSent() {
+        // Given
+        Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
+        WebhookRetryProperties props = new WebhookRetryProperties();
+        WebhookDeliveryService service = new WebhookDeliveryService(
+                endpointService, endpointRepository, deliveryRepository, webhookHttpClient,
+                signatureService, objectMapper, clock, props
+        );
+        WebhookEndpoint endpoint = WebhookEndpoint.builder().id(1L).url("https://example.com").secret("secret").build();
+        WebhookDelivery delivery = WebhookDelivery.builder()
+                .id(5L)
+                .endpointId(1L)
+                .eventType(WebhookEventType.bot_published)
+                .payload("{\"x\":1}")
+                .status(DeliveryStatus.PENDING)
+                .retryCount(0)
+                .build();
+        when(endpointRepository.findById(1L)).thenReturn(Optional.of(endpoint));
+        when(signatureService.sign(anyString(), anyString())).thenReturn("sha256=abc");
+        when(webhookHttpClient.postJson(eq("https://example.com"), eq("{\"x\":1}"), any(HttpHeaders.class)))
+                .thenReturn(new ResponseEntity<>("ok", HttpStatus.OK));
+
+        LocalDateTime now = LocalDateTime.now(clock);
+
+        // When
+        service.attemptDelivery(delivery, now);
+
+        // Then
+        verify(deliveryRepository).save(deliveryCaptor.capture());
+        WebhookDelivery saved = deliveryCaptor.getValue();
+        assertThat(saved.getStatus()).isEqualTo(DeliveryStatus.SENT);
+        assertThat(saved.getResponseCode()).isEqualTo(200);
+        assertThat(saved.getSentAt()).isEqualTo(now);
+    }
+
+    @Test
+    @DisplayName("attemptDelivery - excepción HTTP -> reintenta con backoff exponencial")
+    void attemptDelivery_failure_setsNextRetry() {
+        // Given
+        Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
+        WebhookRetryProperties props = new WebhookRetryProperties();
+        props.setMaxRetries(5);
+        props.setInitialRetrySeconds(30);
+        WebhookDeliveryService service = new WebhookDeliveryService(
+                endpointService, endpointRepository, deliveryRepository, webhookHttpClient,
+                signatureService, objectMapper, clock, props
+        );
+        WebhookEndpoint endpoint = WebhookEndpoint.builder().id(1L).url("https://example.com").secret("secret").build();
+        WebhookDelivery delivery = WebhookDelivery.builder()
+                .id(5L)
+                .endpointId(1L)
+                .eventType(WebhookEventType.bot_published)
+                .payload("{\"x\":1}")
+                .status(DeliveryStatus.PENDING)
+                .retryCount(0)
+                .build();
+        when(endpointRepository.findById(1L)).thenReturn(Optional.of(endpoint));
+        when(signatureService.sign(anyString(), anyString())).thenReturn("sha256=abc");
+        when(webhookHttpClient.postJson(anyString(), anyString(), any(HttpHeaders.class)))
+                .thenThrow(new RuntimeException("boom"));
+
+        LocalDateTime now = LocalDateTime.now(clock);
+
+        // When
+        service.attemptDelivery(delivery, now);
+
+        // Then
+        verify(deliveryRepository).save(deliveryCaptor.capture());
+        WebhookDelivery saved = deliveryCaptor.getValue();
+        assertThat(saved.getStatus()).isEqualTo(DeliveryStatus.PENDING);
+        assertThat(saved.getRetryCount()).isEqualTo(1);
+        assertThat(saved.getNextRetryAt()).isEqualTo(now.plusSeconds(30));
+        assertThat(saved.getErrorMessage()).isEqualTo("boom");
+    }
+
+    @Test
+    @DisplayName("attemptDelivery - alcanza maxRetries -> marca FAILED")
+    void attemptDelivery_failure_reachesMax_marksFailed() {
+        // Given
+        Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
+        WebhookRetryProperties props = new WebhookRetryProperties();
+        props.setMaxRetries(1);
+        props.setInitialRetrySeconds(30);
+        WebhookDeliveryService service = new WebhookDeliveryService(
+                endpointService, endpointRepository, deliveryRepository, webhookHttpClient,
+                signatureService, objectMapper, clock, props
+        );
+        WebhookEndpoint endpoint = WebhookEndpoint.builder().id(1L).url("https://example.com").secret("secret").build();
+        WebhookDelivery delivery = WebhookDelivery.builder()
+                .id(5L)
+                .endpointId(1L)
+                .eventType(WebhookEventType.bot_published)
+                .payload("{\"x\":1}")
+                .status(DeliveryStatus.PENDING)
+                .retryCount(0)
+                .build();
+        when(endpointRepository.findById(1L)).thenReturn(Optional.of(endpoint));
+        when(signatureService.sign(anyString(), anyString())).thenReturn("sha256=abc");
+        when(webhookHttpClient.postJson(anyString(), anyString(), any(HttpHeaders.class)))
+                .thenThrow(new RuntimeException("boom"));
+
+        // When
+        service.attemptDelivery(delivery, LocalDateTime.now(clock));
+
+        // Then
+        verify(deliveryRepository).save(deliveryCaptor.capture());
+        WebhookDelivery saved = deliveryCaptor.getValue();
+        assertThat(saved.getStatus()).isEqualTo(DeliveryStatus.FAILED);
+        assertThat(saved.getRetryCount()).isEqualTo(1);
+        assertThat(saved.getNextRetryAt()).isNull();
+    }
+
+    @Test
+    @DisplayName("retryDelaySeconds (privado) - calcula backoff exponencial")
+    void retryDelaySeconds_privateMethod_exponentialBackoff() {
+        // Given
+        Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
+        WebhookRetryProperties props = new WebhookRetryProperties();
+        props.setInitialRetrySeconds(30);
+        WebhookDeliveryService service = new WebhookDeliveryService(
+                endpointService, endpointRepository, deliveryRepository, webhookHttpClient,
+                signatureService, objectMapper, clock, props
+        );
+
+        // When
+        int seconds = ReflectionTestUtils.invokeMethod(service, "retryDelaySeconds", 3);
+
+        // Then
+        assertThat(seconds).isEqualTo(120);
+    }
+}
+

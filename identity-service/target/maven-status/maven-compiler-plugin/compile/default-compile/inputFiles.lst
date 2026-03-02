@@ -11,6 +11,7 @@ C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\identity-service\src\main\j
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\identity-service\src\main\java\com\tomirapaccioni\botplatform\identity\application\dto\RegisterRequestDTO.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\identity-service\src\main\java\com\tomirapaccioni\botplatform\identity\application\dto\ResetPasswordRequestDTO.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\identity-service\src\main\java\com\tomirapaccioni\botplatform\identity\application\exception\UnauthorizedException.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\identity-service\src\main\java\com\tomirapaccioni\botplatform\identity\application\mapper\OrganizationMemberMapper.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\identity-service\src\main\java\com\tomirapaccioni\botplatform\identity\application\port\TokenProvider.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\identity-service\src\main\java\com\tomirapaccioni\botplatform\identity\application\service\AuthService.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\identity-service\src\main\java\com\tomirapaccioni\botplatform\identity\application\service\impl\AuthServiceImpl.java
@@ -27,6 +28,7 @@ C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\identity-service\src\main\j
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\identity-service\src\main\java\com\tomirapaccioni\botplatform\identity\domain\Organization.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\identity-service\src\main\java\com\tomirapaccioni\botplatform\identity\domain\OrganizationMember.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\identity-service\src\main\java\com\tomirapaccioni\botplatform\identity\domain\OrganizationRole.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\identity-service\src\main\java\com\tomirapaccioni\botplatform\identity\domain\OrganizationRoleUtils.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\identity-service\src\main\java\com\tomirapaccioni\botplatform\identity\domain\PasswordResetToken.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\identity-service\src\main\java\com\tomirapaccioni\botplatform\identity\domain\User.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\identity-service\src\main\java\com\tomirapaccioni\botplatform\identity\domain\UserStatus.java

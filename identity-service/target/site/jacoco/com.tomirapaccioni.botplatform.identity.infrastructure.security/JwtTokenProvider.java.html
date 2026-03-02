@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JwtTokenProvider.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">identity-service</a> &gt; <a href="index.source.html" class="el_package">com.tomirapaccioni.botplatform.identity.infrastructure.security</a> &gt; <span class="el_source">JwtTokenProvider.java</span></div><h1>JwtTokenProvider.java</h1><pre class="source lang-java linenums">package com.tomirapaccioni.botplatform.identity.infrastructure.security;
+
+import com.tomirapaccioni.botplatform.identity.application.port.TokenProvider;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Function;
+
+<span class="fc" id="L18">@Slf4j</span>
+@Component
+<span class="fc" id="L20">public class JwtTokenProvider implements TokenProvider {</span>
+
+    @Value(&quot;${jwt.secret:mySecretKeyForJWTTokenGenerationThatShouldBeAtLeast256BitsLong}&quot;)
+    private String secret;
+
+    @Value(&quot;${jwt.expiration:1800000}&quot;)
+    private Long expiration;
+
+    @Value(&quot;${jwt.refresh-expiration:604800000}&quot;)
+    private Long refreshExpiration;
+
+    @Override
+    public String generateToken(Long userId, String email) {
+<span class="fc" id="L33">        Map&lt;String, Object&gt; claims = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L34">        claims.put(&quot;userId&quot;, userId);</span>
+<span class="fc" id="L35">        claims.put(&quot;email&quot;, email);</span>
+<span class="fc" id="L36">        claims.put(&quot;type&quot;, &quot;access&quot;);</span>
+<span class="fc" id="L37">        return createToken(claims, email, expiration);</span>
+    }
+
+    @Override
+    public String generateRefreshToken(Long userId, String email) {
+<span class="fc" id="L42">        Map&lt;String, Object&gt; claims = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L43">        claims.put(&quot;userId&quot;, userId);</span>
+<span class="fc" id="L44">        claims.put(&quot;email&quot;, email);</span>
+<span class="fc" id="L45">        claims.put(&quot;type&quot;, &quot;refresh&quot;);</span>
+<span class="fc" id="L46">        return createToken(claims, email, refreshExpiration);</span>
+    }
+
+    private String createToken(Map&lt;String, Object&gt; claims, String subject, long expirationMs) {
+<span class="fc" id="L50">        Date now = new Date();</span>
+<span class="fc" id="L51">        Date expiryDate = new Date(now.getTime() + expirationMs);</span>
+<span class="fc" id="L52">        return Jwts.builder()</span>
+<span class="fc" id="L53">                .claims(claims)</span>
+<span class="fc" id="L54">                .subject(subject)</span>
+<span class="fc" id="L55">                .issuedAt(now)</span>
+<span class="fc" id="L56">                .expiration(expiryDate)</span>
+<span class="fc" id="L57">                .signWith(getSigningKey())</span>
+<span class="fc" id="L58">                .compact();</span>
+    }
+
+    private SecretKey getSigningKey() {
+<span class="fc" id="L62">        byte[] keyBytes = secret.getBytes(StandardCharsets.UTF_8);</span>
+<span class="fc" id="L63">        return Keys.hmacShaKeyFor(keyBytes);</span>
+    }
+
+    public Claims extractAllClaims(String token) {
+<span class="fc" id="L67">        return Jwts.parser().verifyWith(getSigningKey()).build().parseSignedClaims(token).getPayload();</span>
+    }
+
+    public &lt;T&gt; T extractClaim(String token, Function&lt;Claims, T&gt; claimsResolver) {
+<span class="fc" id="L71">        return claimsResolver.apply(extractAllClaims(token));</span>
+    }
+
+    @Override
+    public String extractEmail(String token) {
+<span class="fc" id="L76">        return extractClaim(token, Claims::getSubject);</span>
+    }
+
+    @Override
+    public Long extractUserId(String token) {
+<span class="fc" id="L81">        Claims claims = extractAllClaims(token);</span>
+<span class="fc" id="L82">        Object userIdObj = claims.get(&quot;userId&quot;);</span>
+<span class="pc bpc" id="L83" title="1 of 2 branches missed.">        if (userIdObj instanceof Integer) return ((Integer) userIdObj).longValue();</span>
+<span class="nc bnc" id="L84" title="All 2 branches missed.">        if (userIdObj instanceof Long) return (Long) userIdObj;</span>
+<span class="nc" id="L85">        return null;</span>
+    }
+
+    private Date extractExpiration(String token) {
+<span class="fc" id="L89">        return extractClaim(token, Claims::getExpiration);</span>
+    }
+
+    private String extractTokenType(String token) {
+<span class="fc" id="L93">        Object type = extractAllClaims(token).get(&quot;type&quot;);</span>
+<span class="pc bpc" id="L94" title="1 of 2 branches missed.">        return type != null ? type.toString() : null;</span>
+    }
+
+    private boolean isTokenExpired(String token) {
+        try {
+<span class="fc" id="L99">            return extractExpiration(token).before(new Date());</span>
+<span class="nc" id="L100">        } catch (Exception e) {</span>
+<span class="nc" id="L101">            return true;</span>
+        }
+    }
+
+    @Override
+    public Boolean validateToken(String token, String email) {
+        try {
+<span class="fc" id="L108">            String tokenEmail = extractEmail(token);</span>
+<span class="fc" id="L109">            String type = extractTokenType(token);</span>
+<span class="pc bpc" id="L110" title="2 of 4 branches missed.">            boolean isAccess = (type == null || &quot;access&quot;.equals(type));</span>
+<span class="pc bpc" id="L111" title="2 of 6 branches missed.">            return tokenEmail.equals(email) &amp;&amp; isAccess &amp;&amp; !isTokenExpired(token);</span>
+<span class="nc" id="L112">        } catch (Exception e) {</span>
+<span class="nc" id="L113">            log.debug(&quot;Token inválido o expirado: {}&quot;, e.getMessage());</span>
+<span class="nc" id="L114">            return false;</span>
+        }
+    }
+
+    @Override
+    public Boolean validateRefreshToken(String token, String email) {
+        try {
+<span class="fc" id="L121">            String tokenEmail = extractEmail(token);</span>
+<span class="fc" id="L122">            String type = extractTokenType(token);</span>
+<span class="pc bpc" id="L123" title="2 of 6 branches missed.">            return &quot;refresh&quot;.equals(type) &amp;&amp; tokenEmail.equals(email) &amp;&amp; !isTokenExpired(token);</span>
+<span class="nc" id="L124">        } catch (Exception e) {</span>
+<span class="nc" id="L125">            log.debug(&quot;Refresh token inválido o expirado: {}&quot;, e.getMessage());</span>
+<span class="nc" id="L126">            return false;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

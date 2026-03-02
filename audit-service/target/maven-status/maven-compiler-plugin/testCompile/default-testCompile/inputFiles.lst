@@ -1,0 +1,13 @@
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\audit-service\src\test\java\com\tomirapaccioni\botplatform\audit\application\dto\AuditEventResponseDTOTest.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\audit-service\src\test\java\com\tomirapaccioni\botplatform\audit\application\service\AuditServicePrivateMethodTest.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\audit-service\src\test\java\com\tomirapaccioni\botplatform\audit\application\service\AuditServiceTest.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\audit-service\src\test\java\com\tomirapaccioni\botplatform\audit\application\service\DateRangeServiceTest.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\audit-service\src\test\java\com\tomirapaccioni\botplatform\audit\AuditIntegrationTest.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\audit-service\src\test\java\com\tomirapaccioni\botplatform\audit\config\CurrentUserProviderTest.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\audit-service\src\test\java\com\tomirapaccioni\botplatform\audit\config\InternalKeyValidatorTest.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\audit-service\src\test\java\com\tomirapaccioni\botplatform\audit\controller\AuditControllerTest.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\audit-service\src\test\java\com\tomirapaccioni\botplatform\audit\controller\InternalAuditControllerTest.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\audit-service\src\test\java\com\tomirapaccioni\botplatform\audit\controller\StatusControllerTest.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\audit-service\src\test\java\com\tomirapaccioni\botplatform\audit\exception\GlobalExceptionHandlerTest.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\audit-service\src\test\java\com\tomirapaccioni\botplatform\audit\infrastructure\export\AuditExportRendererAdapterTest.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\audit-service\src\test\java\com\tomirapaccioni\botplatform\audit\infrastructure\security\JwtValidatorTest.java

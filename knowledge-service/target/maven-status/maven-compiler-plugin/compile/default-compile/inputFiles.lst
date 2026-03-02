@@ -1,4 +1,5 @@
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\knowledge-service\src\main\java\com\tomirapaccioni\botplatform\knowledge\application\dto\AddKnowledgeRequestDTO.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\knowledge-service\src\main\java\com\tomirapaccioni\botplatform\knowledge\application\dto\KnowledgeChunkSummaryDTO.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\knowledge-service\src\main\java\com\tomirapaccioni\botplatform\knowledge\application\service\ChunkingService.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\knowledge-service\src\main\java\com\tomirapaccioni\botplatform\knowledge\application\service\KnowledgeApplicationService.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\knowledge-service\src\main\java\com\tomirapaccioni\botplatform\knowledge\config\RestTemplateConfig.java

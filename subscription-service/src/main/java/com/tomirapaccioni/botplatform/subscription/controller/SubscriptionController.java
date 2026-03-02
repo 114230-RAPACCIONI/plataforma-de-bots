@@ -1,12 +1,13 @@
 package com.tomirapaccioni.botplatform.subscription.controller;
 
+import com.tomirapaccioni.botplatform.subscription.application.dto.UsageSummary;
 import com.tomirapaccioni.botplatform.subscription.application.service.InvoiceService;
 import com.tomirapaccioni.botplatform.subscription.application.service.SubscriptionApplicationService;
+import com.tomirapaccioni.botplatform.subscription.controller.support.RecordMessageRequestResolver;
 import com.tomirapaccioni.botplatform.subscription.domain.Invoice;
 import com.tomirapaccioni.botplatform.subscription.domain.Subscription;
 import com.tomirapaccioni.botplatform.subscription.domain.SubscriptionPlan;
 import com.tomirapaccioni.botplatform.subscription.domain.Usage;
-import com.tomirapaccioni.botplatform.subscription.infrastructure.pdf.InvoicePdfGenerator;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.security.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -17,8 +18,6 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -116,11 +115,12 @@ public class SubscriptionController {
     @PostMapping("/record-message")
     public ResponseEntity<?> recordMessage(
             @RequestParam(required = false) Long userId,
-            @RequestBody(required = false) Map<String, Long> body) {
-        Long resolved = userId != null ? userId : (body != null && body.containsKey("userId") ? body.get("userId") : null);
-        if (resolved == null) resolved = SecurityUtils.getCurrentUserId();
-        if (resolved == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        Usage usage = service.recordMessage(resolved);
+            @RequestHeader(value = "X-Idempotency-Key", required = false) String idempotencyKey,
+            @RequestBody(required = false) Map<String, Object> body) {
+        RecordMessageRequestResolver.Resolved resolved = RecordMessageRequestResolver.resolve(
+                userId, body, idempotencyKey, SecurityUtils.getCurrentUserId());
+        if (resolved.getUserId() == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        Usage usage = service.recordMessage(resolved.getUserId(), resolved.getIdempotencyKey());
         return ResponseEntity.ok(Map.of(
                 "messageCount", usage.getMessageCount(),
                 "periodYear", usage.getPeriodYear(),
@@ -130,40 +130,10 @@ public class SubscriptionController {
 
     @GetMapping("/usage")
     @Operation(summary = "Uso detallado: mensajes, bots, límites, porcentaje y desglose por bot/API key")
-    public ResponseEntity<Map<String, Object>> getUsage(@RequestParam(required = false) Long userId) {
+    public ResponseEntity<UsageSummary> getUsage(@RequestParam(required = false) Long userId) {
         Long resolved = resolveUserId(userId);
         if (resolved == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        int currentCount = service.getCurrentMessageCount(resolved);
-        double usagePercentage = service.getUsagePercentage(resolved);
-        int botCount = service.getBotCountForUser(resolved);
-        List<Map<String, Object>> byBot = new ArrayList<>();
-        for (Map<String, Object> bot : service.getBotsByUserId(resolved)) {
-            Object id = bot.get("id");
-            byBot.add(Map.of(
-                    "botId", id != null ? id.toString() : "",
-                    "messages", 0
-            ));
-        }
-        List<Map<String, Object>> byApiKey = List.of();
-        Map<String, Object> body = new HashMap<>();
-        body.put("currentCount", currentCount);
-        body.put("botCount", botCount);
-        body.put("usagePercentage", usagePercentage);
-        body.put("byBot", byBot);
-        body.put("byApiKey", byApiKey);
-        return service.getActiveSubscription(resolved)
-                .map(sub -> {
-                    body.put("messageLimit", service.getMessageLimit(sub.getPlan()));
-                    body.put("botLimit", service.getBotLimit(sub.getPlan()));
-                    body.put("plan", sub.getPlan().name());
-                    return ResponseEntity.<Map<String, Object>>ok(body);
-                })
-                .orElseGet(() -> {
-                    body.put("messageLimit", 0);
-                    body.put("botLimit", 0);
-                    body.put("plan", "NONE");
-                    return ResponseEntity.ok(body);
-                });
+        return ResponseEntity.ok(service.getUsageSummary(resolved));
     }
 
     @GetMapping("/invoices")
@@ -190,16 +160,13 @@ public class SubscriptionController {
     public ResponseEntity<byte[]> getInvoicePdf(@PathVariable Long id) {
         Long userId = SecurityUtils.getCurrentUserId();
         if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        var invOpt = invoiceService.findByIdAndUserId(id, userId);
-        if (invOpt.isEmpty()) return ResponseEntity.notFound().build();
-        try {
-            byte[] pdf = InvoicePdfGenerator.generate(invOpt.get());
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentDispositionFormData("attachment", "factura-" + id + ".pdf");
-            return ResponseEntity.ok().headers(headers).body(pdf);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
-        }
+        return invoiceService.getPdfBytes(id, userId)
+                .map(pdf -> {
+                    HttpHeaders headers = new HttpHeaders();
+                    headers.setContentDispositionFormData("attachment", "factura-" + id + ".pdf");
+                    return ResponseEntity.ok().headers(headers).body(pdf);
+                })
+                .orElse(ResponseEntity.notFound().build());
     }
 
     private Long resolveUserId(Long paramUserId) {

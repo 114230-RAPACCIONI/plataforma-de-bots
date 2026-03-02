@@ -4,6 +4,7 @@ import com.tomirapaccioni.botplatform.identity.application.dto.OnUserRegisteredR
 import com.tomirapaccioni.botplatform.identity.application.service.OrganizationService;
 import com.tomirapaccioni.botplatform.identity.application.service.UserService;
 import com.tomirapaccioni.botplatform.identity.domain.OrganizationRole;
+import com.tomirapaccioni.botplatform.identity.domain.OrganizationRoleUtils;
 import com.tomirapaccioni.botplatform.identity.domain.User;
 import com.tomirapaccioni.botplatform.identity.infrastructure.integration.NotificationServiceClient;
 import com.tomirapaccioni.botplatform.identity.infrastructure.integration.SubscriptionServiceClient;
@@ -109,13 +110,9 @@ public class InternalController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid or missing X-Internal-Key"));
         }
         return organizationService.getMembership(organizationId, userId)
-                .filter(m -> roleAtLeast(m.getRole(), minRole))
+                .filter(m -> OrganizationRoleUtils.roleAtLeast(m.getRole(), minRole))
                 .map(m -> ResponseEntity.ok(Map.of("role", m.getRole().name())))
                 .orElse(ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Not a member or insufficient role")));
-    }
-
-    private static boolean roleAtLeast(OrganizationRole has, OrganizationRole required) {
-        return has.ordinal() <= required.ordinal();
     }
 
     private boolean isValidInternalKey(String key) {

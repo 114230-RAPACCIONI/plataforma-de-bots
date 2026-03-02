@@ -1,23 +1,28 @@
 package com.tomirapaccioni.botplatform.subscription.application.service;
 
+import com.tomirapaccioni.botplatform.subscription.application.dto.UsageSummary;
 import com.tomirapaccioni.botplatform.subscription.domain.Subscription;
 import com.tomirapaccioni.botplatform.subscription.domain.SubscriptionPlan;
 import com.tomirapaccioni.botplatform.subscription.domain.SubscriptionStatus;
 import com.tomirapaccioni.botplatform.subscription.domain.Usage;
+import com.tomirapaccioni.botplatform.subscription.domain.UsageIdempotencyRecord;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.AuditClient;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.BotCatalogClient;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.IdentityClient;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.NotificationClient;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.WebhookClient;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.persistence.SubscriptionRepository;
+import com.tomirapaccioni.botplatform.subscription.infrastructure.persistence.UsageIdempotencyRepository;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.persistence.UsageRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -29,6 +34,7 @@ public class SubscriptionApplicationService {
 
     private final SubscriptionRepository subscriptionRepository;
     private final UsageRepository usageRepository;
+    private final UsageIdempotencyRepository usageIdempotencyRepository;
     private final InvoiceService invoiceService;
     private final BotCatalogClient botCatalogClient;
     private final IdentityClient identityClient;
@@ -161,8 +167,76 @@ public class SubscriptionApplicationService {
         return (current * 100.0) / limit;
     }
 
+    /**
+     * Resumen de uso del usuario: mensajes, bots, límites y desglose por bot/API key.
+     */
+    public UsageSummary getUsageSummary(Long userId) {
+        int currentCount = getCurrentMessageCount(userId);
+        double usagePercentage = getUsagePercentage(userId);
+        int botCount = getBotCountForUser(userId);
+        List<Map<String, Object>> byBot = new ArrayList<>();
+        for (Map<String, Object> bot : getBotsByUserId(userId)) {
+            Object id = bot.get("id");
+            byBot.add(Map.of(
+                    "botId", id != null ? id.toString() : "",
+                    "messages", 0
+            ));
+        }
+        Optional<Subscription> subOpt = getActiveSubscription(userId);
+        if (subOpt.isPresent()) {
+            Subscription sub = subOpt.get();
+            return UsageSummary.builder()
+                    .currentCount(currentCount)
+                    .botCount(botCount)
+                    .usagePercentage(usagePercentage)
+                    .messageLimit(getMessageLimit(sub.getPlan()))
+                    .botLimit(getBotLimit(sub.getPlan()))
+                    .plan(sub.getPlan().name())
+                    .byBot(byBot)
+                    .byApiKey(List.of())
+                    .build();
+        }
+        return UsageSummary.builder()
+                .currentCount(currentCount)
+                .botCount(botCount)
+                .usagePercentage(usagePercentage)
+                .messageLimit(0)
+                .botLimit(0)
+                .plan("NONE")
+                .byBot(byBot)
+                .byApiKey(List.of())
+                .build();
+    }
+
+    /**
+     * Registra un mensaje para el usuario. Si se proporciona idempotencyKey y ya fue procesado, no incrementa (idempotente).
+     */
     @Transactional
     public Usage recordMessage(Long userId) {
+        return recordMessage(userId, null);
+    }
+
+    @Transactional
+    public Usage recordMessage(Long userId, String idempotencyKey) {
+        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+            if (usageIdempotencyRepository.existsByIdempotencyKey(idempotencyKey)) {
+                log.debug("Idempotencia: clave {} ya procesada, no se incrementa uso", idempotencyKey);
+                YearMonth current = YearMonth.now();
+                return usageRepository.findByUserIdAndPeriodYearAndPeriodMonth(userId, current.getYear(), current.getMonthValue())
+                        .orElseThrow(() -> new IllegalStateException("Usage no encontrado para userId=" + userId));
+            }
+            try {
+                usageIdempotencyRepository.save(UsageIdempotencyRecord.builder()
+                        .idempotencyKey(idempotencyKey)
+                        .userId(userId)
+                        .build());
+            } catch (DataIntegrityViolationException e) {
+                log.debug("Idempotencia: clave {} ya insertada por otro hilo", idempotencyKey);
+                YearMonth current = YearMonth.now();
+                return usageRepository.findByUserIdAndPeriodYearAndPeriodMonth(userId, current.getYear(), current.getMonthValue())
+                        .orElseThrow(() -> new IllegalStateException("Usage no encontrado para userId=" + userId));
+            }
+        }
         YearMonth current = YearMonth.now();
         Usage usage = usageRepository.findByUserIdAndPeriodYearAndPeriodMonth(userId, current.getYear(), current.getMonthValue())
                 .orElseGet(() -> {

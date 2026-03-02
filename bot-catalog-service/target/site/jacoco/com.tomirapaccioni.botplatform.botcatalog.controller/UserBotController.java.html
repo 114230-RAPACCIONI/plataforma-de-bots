@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UserBotController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">bot-catalog-service</a> &gt; <a href="index.source.html" class="el_package">com.tomirapaccioni.botplatform.botcatalog.controller</a> &gt; <span class="el_source">UserBotController.java</span></div><h1>UserBotController.java</h1><pre class="source lang-java linenums">package com.tomirapaccioni.botplatform.botcatalog.controller;
+
+import com.tomirapaccioni.botplatform.botcatalog.application.dto.BotVersionDTO;
+import com.tomirapaccioni.botplatform.botcatalog.application.dto.CreateBotDTO;
+import com.tomirapaccioni.botplatform.botcatalog.application.dto.UpdateBotDTO;
+import com.tomirapaccioni.botplatform.botcatalog.application.service.BotCatalogApplicationService;
+import com.tomirapaccioni.botplatform.botcatalog.domain.Bot;
+import com.tomirapaccioni.botplatform.botcatalog.domain.BotVersion;
+import com.tomirapaccioni.botplatform.botcatalog.infrastructure.security.CurrentUserProvider;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping(&quot;/api/user/bots&quot;)
+@RequiredArgsConstructor
+@Tag(name = &quot;User - Bots&quot;, description = &quot;CRUD de bots del usuario&quot;)
+public class UserBotController {
+
+    private final BotCatalogApplicationService botCatalogService;
+    private final CurrentUserProvider currentUserProvider;
+
+    @GetMapping
+    @Operation(summary = &quot;Listar bots (personales o de organización según X-Organization-Id)&quot;)
+    public ResponseEntity&lt;List&lt;Bot&gt;&gt; getMyBots(
+            @RequestHeader(value = &quot;X-Organization-Id&quot;, required = false) Long organizationId) {
+<span class="fc" id="L34">        Long userId = currentUserProvider.getCurrentUserId();</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">        if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();</span>
+<span class="fc" id="L36">        return ResponseEntity.ok(botCatalogService.getBotsByUserId(userId, organizationId));</span>
+    }
+
+    @GetMapping(&quot;/{botId}&quot;)
+    @Operation(summary = &quot;Obtener bot por ID&quot;)
+    public ResponseEntity&lt;Bot&gt; getMyBot(@PathVariable String botId) {
+<span class="fc" id="L42">        Long userId = currentUserProvider.getCurrentUserId();</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();</span>
+<span class="fc" id="L44">        return botCatalogService.getBotByIdAndUserId(botId, userId)</span>
+<span class="fc" id="L45">                .map(ResponseEntity::ok)</span>
+<span class="fc" id="L46">                .orElse(ResponseEntity.notFound().build());</span>
+    }
+
+    @PostMapping
+    @Operation(summary = &quot;Crear bot&quot;)
+    public ResponseEntity&lt;?&gt; createMyBot(@Valid @RequestBody CreateBotDTO dto) {
+<span class="fc" id="L52">        Long userId = currentUserProvider.getCurrentUserId();</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">        if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();</span>
+<span class="fc" id="L54">        Bot created = botCatalogService.createBotForUser(</span>
+<span class="fc" id="L55">                userId, dto.getId(), dto.getName(), dto.getType(),</span>
+<span class="fc" id="L56">                dto.getDescription(), dto.getActive(), dto.getConfig(), dto.getOrganizationId());</span>
+<span class="fc" id="L57">        return ResponseEntity.status(HttpStatus.CREATED).body(created);</span>
+    }
+
+    @PutMapping(&quot;/{botId}&quot;)
+    @Operation(summary = &quot;Actualizar bot&quot;)
+    public ResponseEntity&lt;?&gt; updateMyBot(@PathVariable String botId, @Valid @RequestBody UpdateBotDTO dto) {
+<span class="fc" id="L63">        Long userId = currentUserProvider.getCurrentUserId();</span>
+<span class="pc bpc" id="L64" title="1 of 2 branches missed.">        if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();</span>
+<span class="fc" id="L65">        return botCatalogService.updateBotForUser(botId, userId, dto.getName(), dto.getType(),</span>
+<span class="fc" id="L66">                        dto.getDescription(), dto.getActive(), dto.getConfig())</span>
+<span class="fc" id="L67">                .map(ResponseEntity::ok)</span>
+<span class="fc" id="L68">                .orElse(ResponseEntity.notFound().build());</span>
+    }
+
+    @DeleteMapping(&quot;/{botId}&quot;)
+    @Operation(summary = &quot;Eliminar bot&quot;)
+    public ResponseEntity&lt;Map&lt;String, String&gt;&gt; deleteMyBot(@PathVariable String botId) {
+<span class="fc" id="L74">        Long userId = currentUserProvider.getCurrentUserId();</span>
+<span class="pc bpc" id="L75" title="1 of 2 branches missed.">        if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();</span>
+<span class="fc" id="L76">        boolean deleted = botCatalogService.deleteBotForUser(botId, userId);</span>
+<span class="pc bpc" id="L77" title="1 of 2 branches missed.">        if (deleted) return ResponseEntity.ok(Map.of(&quot;message&quot;, &quot;Bot eliminado exitosamente&quot;));</span>
+<span class="nc" id="L78">        return ResponseEntity.notFound().build();</span>
+    }
+
+    @PatchMapping(&quot;/{botId}/active&quot;)
+    @Operation(summary = &quot;Activar o desactivar bot&quot;)
+    public ResponseEntity&lt;?&gt; setMyBotActive(@PathVariable String botId, @RequestBody Map&lt;String, Boolean&gt; body) {
+<span class="fc" id="L84">        Long userId = currentUserProvider.getCurrentUserId();</span>
+<span class="pc bpc" id="L85" title="1 of 2 branches missed.">        if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();</span>
+<span class="pc bpc" id="L86" title="1 of 2 branches missed.">        Boolean active = body != null ? body.get(&quot;active&quot;) : null;</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">        if (active == null) return ResponseEntity.badRequest().body(Map.of(&quot;error&quot;, &quot;El campo active es requerido&quot;));</span>
+<span class="fc" id="L88">        return botCatalogService.setBotActiveForUser(botId, userId, active)</span>
+<span class="fc" id="L89">                .map(ResponseEntity::ok)</span>
+<span class="fc" id="L90">                .orElse(ResponseEntity.notFound().build());</span>
+    }
+
+    @PostMapping(&quot;/{botId}/versions/publish&quot;)
+    @Operation(summary = &quot;Publicar versión (el runtime usará esta versión)&quot;)
+    public ResponseEntity&lt;?&gt; publishVersion(@PathVariable String botId) {
+<span class="fc" id="L96">        Long userId = currentUserProvider.getCurrentUserId();</span>
+<span class="pc bpc" id="L97" title="1 of 2 branches missed.">        if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();</span>
+<span class="fc" id="L98">        return botCatalogService.publish(botId, userId)</span>
+<span class="fc" id="L99">                .map(v -&gt; ResponseEntity.status(HttpStatus.CREATED).body(BotVersionDTO.from(v)))</span>
+<span class="fc" id="L100">                .orElse(ResponseEntity.notFound().build());</span>
+    }
+
+    @GetMapping(&quot;/{botId}/versions&quot;)
+    @Operation(summary = &quot;Listar versiones del bot&quot;)
+    public ResponseEntity&lt;List&lt;BotVersionDTO&gt;&gt; listVersions(@PathVariable String botId) {
+<span class="fc" id="L106">        Long userId = currentUserProvider.getCurrentUserId();</span>
+<span class="pc bpc" id="L107" title="1 of 2 branches missed.">        if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();</span>
+<span class="fc" id="L108">        List&lt;BotVersionDTO&gt; list = botCatalogService.listVersions(botId, userId).stream()</span>
+<span class="fc" id="L109">                .map(BotVersionDTO::from)</span>
+<span class="fc" id="L110">                .toList();</span>
+<span class="fc" id="L111">        return ResponseEntity.ok(list);</span>
+    }
+
+    @PutMapping(&quot;/{botId}/versions/published&quot;)
+    @Operation(summary = &quot;Rollback: establecer qué versión está publicada (versionId en body)&quot;)
+    public ResponseEntity&lt;?&gt; setPublishedVersion(@PathVariable String botId, @RequestBody Map&lt;String, Long&gt; body) {
+<span class="fc" id="L117">        Long userId = currentUserProvider.getCurrentUserId();</span>
+<span class="pc bpc" id="L118" title="1 of 2 branches missed.">        if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();</span>
+<span class="pc bpc" id="L119" title="1 of 2 branches missed.">        Long versionId = body != null ? body.get(&quot;versionId&quot;) : null;</span>
+<span class="fc bfc" id="L120" title="All 2 branches covered.">        if (versionId == null) return ResponseEntity.badRequest().body(Map.of(&quot;error&quot;, &quot;versionId es requerido&quot;));</span>
+<span class="fc" id="L121">        boolean ok = botCatalogService.setPublishedVersion(botId, versionId, userId);</span>
+<span class="pc bpc" id="L122" title="1 of 2 branches missed.">        return ok ? ResponseEntity.ok(Map.of(&quot;message&quot;, &quot;Versión publicada actualizada&quot;)) : ResponseEntity.notFound().build();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

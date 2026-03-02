@@ -1,11 +1,12 @@
 package com.tomirapaccioni.botplatform.webhook.controller;
 
-import com.tomirapaccioni.botplatform.webhook.application.dto.CreateWebhookRequestDTO;
-import com.tomirapaccioni.botplatform.webhook.application.dto.WebhookEndpointResponseDTO;
-import com.tomirapaccioni.botplatform.webhook.application.service.WebhookDeliveryService;
-import com.tomirapaccioni.botplatform.webhook.application.service.WebhookEndpointService;
+import com.tomirapaccioni.botplatform.webhook.dto.CreateWebhookRequestDTO;
+import com.tomirapaccioni.botplatform.webhook.dto.WebhookEndpointResponseDTO;
+import com.tomirapaccioni.botplatform.webhook.service.WebhookDeliveryService;
+import com.tomirapaccioni.botplatform.webhook.service.WebhookEndpointService;
 import com.tomirapaccioni.botplatform.webhook.domain.WebhookEndpoint;
-import com.tomirapaccioni.botplatform.webhook.infrastructure.security.SecurityUtils;
+import com.tomirapaccioni.botplatform.webhook.config.security.CurrentUserProvider;
+import com.tomirapaccioni.botplatform.webhook.mapper.WebhookEndpointMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -26,16 +27,18 @@ public class WebhookController {
 
     private final WebhookEndpointService endpointService;
     private final WebhookDeliveryService deliveryService;
+    private final CurrentUserProvider currentUserProvider;
+    private final WebhookEndpointMapper webhookEndpointMapper;
 
     @PostMapping
     @Operation(summary = "Crear webhook")
     public ResponseEntity<WebhookEndpointResponseDTO> create(@Valid @RequestBody CreateWebhookRequestDTO request) {
-        Long userId = SecurityUtils.getCurrentUserId();
+        Long userId = currentUserProvider.getCurrentUserId().orElse(null);
         if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         try {
             WebhookEndpoint endpoint = endpointService.create(
                     userId, request.getUrl(), request.getSecret(), request.getEvents());
-            return ResponseEntity.status(HttpStatus.CREATED).body(WebhookEndpointResponseDTO.from(endpoint, true));
+            return ResponseEntity.status(HttpStatus.CREATED).body(webhookEndpointMapper.toResponse(endpoint, true));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().build();
         }
@@ -44,10 +47,10 @@ public class WebhookController {
     @GetMapping
     @Operation(summary = "Listar webhooks del usuario")
     public ResponseEntity<List<WebhookEndpointResponseDTO>> list() {
-        Long userId = SecurityUtils.getCurrentUserId();
+        Long userId = currentUserProvider.getCurrentUserId().orElse(null);
         if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         List<WebhookEndpointResponseDTO> list = endpointService.findByUserId(userId).stream()
-                .map(e -> WebhookEndpointResponseDTO.from(e, false))
+                .map(e -> webhookEndpointMapper.toResponse(e, false))
                 .collect(Collectors.toList());
         return ResponseEntity.ok(list);
     }
@@ -55,10 +58,10 @@ public class WebhookController {
     @GetMapping("/{id}")
     @Operation(summary = "Obtener webhook por ID")
     public ResponseEntity<WebhookEndpointResponseDTO> getById(@PathVariable Long id) {
-        Long userId = SecurityUtils.getCurrentUserId();
+        Long userId = currentUserProvider.getCurrentUserId().orElse(null);
         if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         return endpointService.findByIdAndUserId(id, userId)
-                .map(e -> WebhookEndpointResponseDTO.from(e, false))
+                .map(e -> webhookEndpointMapper.toResponse(e, false))
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -66,7 +69,7 @@ public class WebhookController {
     @DeleteMapping("/{id}")
     @Operation(summary = "Eliminar webhook")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
-        Long userId = SecurityUtils.getCurrentUserId();
+        Long userId = currentUserProvider.getCurrentUserId().orElse(null);
         if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         return endpointService.deleteByIdAndUserId(id, userId)
                 ? ResponseEntity.noContent().build()
@@ -76,7 +79,7 @@ public class WebhookController {
     @GetMapping("/{id}/deliveries")
     @Operation(summary = "Últimas entregas del webhook")
     public ResponseEntity<?> getDeliveries(@PathVariable Long id, @RequestParam(defaultValue = "20") int limit) {
-        Long userId = SecurityUtils.getCurrentUserId();
+        Long userId = currentUserProvider.getCurrentUserId().orElse(null);
         if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         if (endpointService.findByIdAndUserId(id, userId).isEmpty()) {
             return ResponseEntity.notFound().build();
@@ -87,7 +90,7 @@ public class WebhookController {
     @PostMapping("/deliveries/{deliveryId}/retry")
     @Operation(summary = "Reintentar envío de una entrega fallida")
     public ResponseEntity<?> retryDelivery(@PathVariable Long deliveryId) {
-        Long userId = SecurityUtils.getCurrentUserId();
+        Long userId = currentUserProvider.getCurrentUserId().orElse(null);
         if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         boolean ok = deliveryService.retryDelivery(deliveryId, userId);
         if (!ok) return ResponseEntity.notFound().build();

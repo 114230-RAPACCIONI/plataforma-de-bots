@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>NotificationClient.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">subscription-service</a> &gt; <a href="index.source.html" class="el_package">com.tomirapaccioni.botplatform.subscription.infrastructure.integration</a> &gt; <span class="el_source">NotificationClient.java</span></div><h1>NotificationClient.java</h1><pre class="source lang-java linenums">package com.tomirapaccioni.botplatform.subscription.infrastructure.integration;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestTemplate;
+
+import java.util.Map;
+
+<span class="fc" id="L15">@Slf4j</span>
+@Component
+@RequiredArgsConstructor
+public class NotificationClient {
+
+    private final RestTemplate restTemplate;
+
+    @Value(&quot;${app.notification.url:}&quot;)
+    private String notificationUrl;
+
+    @Value(&quot;${app.frontend.base-url:http://localhost:4200}&quot;)
+    private String frontendBaseUrl;
+
+    @Value(&quot;${app.internal.key:}&quot;)
+    private String internalKey;
+
+    public boolean sendSubscriptionActivated(String to, String name, String plan) {
+<span class="fc" id="L32">        return post(&quot;subscription-activated&quot;, Map.of(</span>
+                &quot;to&quot;, to,
+<span class="fc bfc" id="L34" title="All 2 branches covered.">                &quot;name&quot;, name != null ? name : &quot;&quot;,</span>
+<span class="pc bpc" id="L35" title="1 of 2 branches missed.">                &quot;plan&quot;, plan != null ? plan : &quot;&quot;,</span>
+                &quot;dashboardUrl&quot;, frontendBaseUrl + &quot;/dashboard&quot;
+        ));
+    }
+
+    public boolean sendPaymentFailed(String to, String name, String plan) {
+<span class="fc" id="L41">        return post(&quot;payment-failed&quot;, Map.of(</span>
+                &quot;to&quot;, to,
+<span class="pc bpc" id="L43" title="1 of 2 branches missed.">                &quot;name&quot;, name != null ? name : &quot;&quot;,</span>
+<span class="pc bpc" id="L44" title="1 of 2 branches missed.">                &quot;plan&quot;, plan != null ? plan : &quot;&quot;,</span>
+                &quot;paymentUrl&quot;, frontendBaseUrl + &quot;/subscription&quot;
+        ));
+    }
+
+    public boolean sendMessageLimit(String to, String name, int currentCount, int limit, double usagePercentage) {
+<span class="fc" id="L50">        return post(&quot;message-limit&quot;, Map.of(</span>
+                &quot;to&quot;, to,
+<span class="pc bpc" id="L52" title="1 of 2 branches missed.">                &quot;name&quot;, name != null ? name : &quot;&quot;,</span>
+<span class="fc" id="L53">                &quot;currentCount&quot;, currentCount,</span>
+<span class="fc" id="L54">                &quot;limit&quot;, limit,</span>
+<span class="fc" id="L55">                &quot;usagePercentage&quot;, usagePercentage,</span>
+                &quot;dashboardUrl&quot;, frontendBaseUrl + &quot;/dashboard&quot;
+        ));
+    }
+
+    private boolean post(String path, Map&lt;String, Object&gt; body) {
+<span class="pc bpc" id="L61" title="1 of 4 branches missed.">        if (notificationUrl == null || notificationUrl.isBlank()) return false;</span>
+        try {
+<span class="fc" id="L63">            String url = notificationUrl.trim().replaceAll(&quot;/$&quot;, &quot;&quot;) + &quot;/api/notifications/&quot; + path;</span>
+<span class="fc" id="L64">            HttpHeaders headers = new HttpHeaders();</span>
+<span class="fc" id="L65">            headers.setContentType(MediaType.APPLICATION_JSON);</span>
+<span class="pc bpc" id="L66" title="2 of 4 branches missed.">            if (internalKey != null &amp;&amp; !internalKey.isBlank()) {</span>
+<span class="fc" id="L67">                headers.set(&quot;X-Internal-Key&quot;, internalKey);</span>
+            }
+<span class="fc" id="L69">            restTemplate.exchange(url, HttpMethod.POST, new HttpEntity&lt;&gt;(body, headers), Map.class);</span>
+<span class="fc" id="L70">            return true;</span>
+<span class="nc" id="L71">        } catch (Exception e) {</span>
+<span class="nc" id="L72">            log.warn(&quot;Error enviando notificación {}: {}&quot;, path, e.getMessage());</span>
+<span class="nc" id="L73">            return false;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

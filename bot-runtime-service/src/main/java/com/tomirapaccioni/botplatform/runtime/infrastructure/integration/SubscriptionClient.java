@@ -109,12 +109,20 @@ public class SubscriptionClient {
     }
 
     public void recordMessage(Long userId) {
+        recordMessage(userId, null);
+    }
+
+    public void recordMessage(Long userId, String idempotencyKey) {
         if (!isConfigured()) return;
         CircuitBreaker cb = circuitBreakerRegistry.circuitBreaker(CIRCUIT_BREAKER_NAME);
         try {
+            HttpHeaders headers = withUserId(userId);
+            if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+                headers.set("X-Idempotency-Key", idempotencyKey);
+            }
             cb.executeRunnable(() ->
                 restTemplate.exchange(base() + "/api/subscriptions/record-message?userId=" + userId,
-                        HttpMethod.POST, new HttpEntity<>(withUserId(userId)), Map.class));
+                        HttpMethod.POST, new HttpEntity<>(headers), Map.class));
         } catch (Exception e) {
             log.warn("Error recordMessage (or circuit open): {}", e.getMessage());
         }

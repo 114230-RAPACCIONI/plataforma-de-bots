@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuditService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">audit-service</a> &gt; <a href="index.source.html" class="el_package">com.tomirapaccioni.botplatform.audit.application.service</a> &gt; <span class="el_source">AuditService.java</span></div><h1>AuditService.java</h1><pre class="source lang-java linenums">package com.tomirapaccioni.botplatform.audit.application.service;
+
+import com.tomirapaccioni.botplatform.audit.application.dto.AuditEventRequestDTO;
+import com.tomirapaccioni.botplatform.audit.application.dto.AuditEventResponseDTO;
+import com.tomirapaccioni.botplatform.audit.application.dto.ExportResultDTO;
+import com.tomirapaccioni.botplatform.audit.application.port.AuditExportRenderer;
+import com.tomirapaccioni.botplatform.audit.domain.AuditEvent;
+import com.tomirapaccioni.botplatform.audit.infrastructure.persistence.AuditEventRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.stream.Collectors;
+
+<span class="fc" id="L21">@Slf4j</span>
+@Service
+@RequiredArgsConstructor
+public class AuditService {
+
+    private final AuditEventRepository repository;
+    private final AuditExportRenderer auditExportRenderer;
+
+    /** Máximo de filas en una exportación para no sobrecargar memoria. */
+    public static final int MAX_EXPORT_ROWS = 10_000;
+
+    @Transactional
+    public AuditEvent record(AuditEventRequestDTO dto) {
+<span class="fc" id="L34">        AuditEvent event = AuditEvent.builder()</span>
+<span class="fc" id="L35">                .userId(dto.getUserId())</span>
+<span class="fc" id="L36">                .action(dto.getAction())</span>
+<span class="fc" id="L37">                .resourceType(sanitize(dto.getResourceType(), 50))</span>
+<span class="fc" id="L38">                .resourceId(sanitize(dto.getResourceId(), 255))</span>
+<span class="fc" id="L39">                .metadata(sanitize(dto.getMetadata(), 2000))</span>
+<span class="fc" id="L40">                .ip(sanitize(dto.getIp(), 45))</span>
+<span class="fc" id="L41">                .userAgent(truncate(dto.getUserAgent(), 500))</span>
+<span class="fc" id="L42">                .build();</span>
+<span class="fc" id="L43">        event = repository.save(event);</span>
+<span class="fc" id="L44">        log.debug(&quot;Audit event recorded: id={}, userId={}, action={}&quot;, event.getId(), event.getUserId(), event.getAction());</span>
+<span class="fc" id="L45">        return event;</span>
+    }
+
+    public Page&lt;AuditEventResponseDTO&gt; findByUserId(Long userId, Instant fromDate, Instant toDate, int page, int size) {
+<span class="fc" id="L49">        int safeSize = Math.min(Math.max(1, size), 200);</span>
+<span class="fc" id="L50">        Pageable pageable = PageRequest.of(Math.max(0, page), safeSize);</span>
+<span class="fc" id="L51">        Page&lt;AuditEvent&gt; events = findEventsByUserIdAndDateRange(userId, fromDate, toDate, pageable);</span>
+<span class="fc" id="L52">        return events.map(AuditEventResponseDTO::from);</span>
+    }
+
+    /**
+     * Lista eventos para exportación (CSV/PDF/Excel). Mismo filtro por usuario y fechas, limitado a MAX_EXPORT_ROWS.
+     */
+    public List&lt;AuditEventResponseDTO&gt; findForExport(Long userId, Instant fromDate, Instant toDate) {
+<span class="fc" id="L59">        Pageable pageable = PageRequest.of(0, MAX_EXPORT_ROWS);</span>
+<span class="fc" id="L60">        Page&lt;AuditEvent&gt; events = findEventsByUserIdAndDateRange(userId, fromDate, toDate, pageable);</span>
+<span class="fc" id="L61">        return events.getContent().stream().map(AuditEventResponseDTO::from).collect(Collectors.toList());</span>
+    }
+
+    private Page&lt;AuditEvent&gt; findEventsByUserIdAndDateRange(Long userId, Instant fromDate, Instant toDate, Pageable pageable) {
+<span class="fc bfc" id="L65" title="All 4 branches covered.">        if (fromDate != null &amp;&amp; toDate != null) {</span>
+<span class="fc" id="L66">            return repository.findByUserIdAndCreatedAtBetweenOrderByCreatedAtDesc(userId, fromDate, toDate, pageable);</span>
+        }
+<span class="fc" id="L68">        return repository.findByUserIdOrderByCreatedAtDesc(userId, pageable);</span>
+    }
+
+    /**
+     * Orquesta la exportación: obtiene datos y delega la generación del archivo al puerto (infrastructure).
+     */
+    public ExportResultDTO exportAudit(Long userId, Instant fromDate, Instant toDate, String format) {
+<span class="fc" id="L75">        List&lt;AuditEventResponseDTO&gt; events = findForExport(userId, fromDate, toDate);</span>
+<span class="fc" id="L76">        return auditExportRenderer.render(events, format);</span>
+    }
+
+    private static String sanitize(String value, int maxLen) {
+<span class="fc bfc" id="L80" title="All 2 branches covered.">        if (value == null) return null;</span>
+<span class="fc" id="L81">        return truncate(value.trim(), maxLen);</span>
+    }
+
+    private static String truncate(String value, int maxLen) {
+<span class="fc bfc" id="L85" title="All 2 branches covered.">        if (value == null) return null;</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">        return value.length() &lt;= maxLen ? value : value.substring(0, maxLen);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

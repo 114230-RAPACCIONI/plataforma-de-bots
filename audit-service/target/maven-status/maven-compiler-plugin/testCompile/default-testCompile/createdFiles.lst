@@ -1,0 +1,13 @@
+com\tomirapaccioni\botplatform\audit\controller\AuditControllerTest.class
+com\tomirapaccioni\botplatform\audit\application\service\AuditServiceTest.class
+com\tomirapaccioni\botplatform\audit\application\service\DateRangeServiceTest.class
+com\tomirapaccioni\botplatform\audit\controller\StatusControllerTest.class
+com\tomirapaccioni\botplatform\audit\controller\InternalAuditControllerTest.class
+com\tomirapaccioni\botplatform\audit\application\dto\AuditEventResponseDTOTest.class
+com\tomirapaccioni\botplatform\audit\config\InternalKeyValidatorTest.class
+com\tomirapaccioni\botplatform\audit\exception\GlobalExceptionHandlerTest.class
+com\tomirapaccioni\botplatform\audit\infrastructure\export\AuditExportRendererAdapterTest.class
+com\tomirapaccioni\botplatform\audit\AuditIntegrationTest.class
+com\tomirapaccioni\botplatform\audit\config\CurrentUserProviderTest.class
+com\tomirapaccioni\botplatform\audit\infrastructure\security\JwtValidatorTest.class
+com\tomirapaccioni\botplatform\audit\application\service\AuditServicePrivateMethodTest.class

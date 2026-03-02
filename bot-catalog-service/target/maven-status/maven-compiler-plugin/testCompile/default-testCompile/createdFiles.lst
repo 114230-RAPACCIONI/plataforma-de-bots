@@ -1,0 +1,16 @@
+com\tomirapaccioni\botplatform\botcatalog\application\service\BotCatalogApplicationServiceTest.class
+com\tomirapaccioni\botplatform\botcatalog\controller\UserBotControllerTest.class
+com\tomirapaccioni\botplatform\botcatalog\application\dto\BotVersionDTOTest.class
+com\tomirapaccioni\botplatform\botcatalog\infrastructure\integration\WebhookClientTest.class
+com\tomirapaccioni\botplatform\botcatalog\BotCatalogServiceIntegrationTest.class
+com\tomirapaccioni\botplatform\botcatalog\infrastructure\security\CurrentUserProviderTest.class
+com\tomirapaccioni\botplatform\botcatalog\infrastructure\integration\SubscriptionClientTest.class
+com\tomirapaccioni\botplatform\botcatalog\infrastructure\security\JwtAuthenticationFilterTest.class
+com\tomirapaccioni\botplatform\botcatalog\config\GlobalExceptionHandlerTest.class
+com\tomirapaccioni\botplatform\botcatalog\infrastructure\integration\AuditClientTest.class
+com\tomirapaccioni\botplatform\botcatalog\config\InternalKeyValidatorTest.class
+com\tomirapaccioni\botplatform\botcatalog\infrastructure\integration\OrganizationClientTest.class
+com\tomirapaccioni\botplatform\botcatalog\infrastructure\security\SecurityUtilsTest.class
+com\tomirapaccioni\botplatform\botcatalog\controller\InternalControllerTest.class
+com\tomirapaccioni\botplatform\botcatalog\infrastructure\security\JwtValidatorTest.class
+com\tomirapaccioni\botplatform\botcatalog\infrastructure\security\InternalKeyAuthenticationFilterTest.class

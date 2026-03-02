@@ -169,7 +169,9 @@ public class AuthServiceImpl implements AuthService {
                 .build();
         passwordResetTokenRepository.save(resetToken);
         String resetUrl = frontendBaseUrl.replaceAll("/$", "") + "/reset-password?token=" + token;
-        notificationClient.sendPasswordResetEmail(user.getEmail(), user.getName(), resetUrl);
+        if (notificationClient.isConfigured()) {
+            notificationClient.sendPasswordResetEmail(user.getEmail(), user.getName(), resetUrl);
+        }
         log.info("FORGOT_PASSWORD: token generado para userId={} email={}", user.getId(), user.getEmail());
     }
 

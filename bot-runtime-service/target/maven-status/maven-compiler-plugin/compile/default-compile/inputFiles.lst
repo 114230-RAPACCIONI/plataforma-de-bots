@@ -43,6 +43,7 @@ C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-runtime-service\src\mai
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-runtime-service\src\main\java\com\tomirapaccioni\botplatform\runtime\infrastructure\integration\BotCatalogClient.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-runtime-service\src\main\java\com\tomirapaccioni\botplatform\runtime\infrastructure\integration\KnowledgeClient.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-runtime-service\src\main\java\com\tomirapaccioni\botplatform\runtime\infrastructure\integration\SubscriptionClient.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-runtime-service\src\main\java\com\tomirapaccioni\botplatform\runtime\infrastructure\integration\WebhookClient.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-runtime-service\src\main\java\com\tomirapaccioni\botplatform\runtime\infrastructure\persistence\ConversationContextRepository.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-runtime-service\src\main\java\com\tomirapaccioni\botplatform\runtime\infrastructure\persistence\JsonMapConverter.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\bot-runtime-service\src\main\java\com\tomirapaccioni\botplatform\runtime\infrastructure\security\InternalKeyAuthenticationFilter.java

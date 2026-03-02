@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuthController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">identity-service</a> &gt; <a href="index.source.html" class="el_package">com.tomirapaccioni.botplatform.identity.controller</a> &gt; <span class="el_source">AuthController.java</span></div><h1>AuthController.java</h1><pre class="source lang-java linenums">package com.tomirapaccioni.botplatform.identity.controller;
+
+import com.tomirapaccioni.botplatform.identity.application.dto.*;
+import com.tomirapaccioni.botplatform.identity.application.service.AuthService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+
+<span class="fc" id="L17">@Slf4j</span>
+@RestController
+@RequestMapping(&quot;/api/auth&quot;)
+@RequiredArgsConstructor
+@Tag(name = &quot;Autenticación&quot;, description = &quot;Identity service - registro, login, JWT&quot;)
+public class AuthController {
+
+    private final AuthService authService;
+
+    @PostMapping(&quot;/register&quot;)
+    @Operation(summary = &quot;Registrar nuevo usuario&quot;)
+    public ResponseEntity&lt;AuthResponseDTO&gt; register(@Valid @RequestBody RegisterRequestDTO request) {
+<span class="fc" id="L29">        AuthResponseDTO response = authService.register(request);</span>
+<span class="fc" id="L30">        return ResponseEntity.status(HttpStatus.CREATED).body(response);</span>
+    }
+
+    @PostMapping(&quot;/login&quot;)
+    @Operation(summary = &quot;Iniciar sesión&quot;)
+    public ResponseEntity&lt;AuthResponseDTO&gt; login(@Valid @RequestBody LoginRequestDTO request) {
+<span class="fc" id="L36">        AuthResponseDTO response = authService.login(request);</span>
+<span class="fc" id="L37">        return ResponseEntity.ok(response);</span>
+    }
+
+    @GetMapping(&quot;/me&quot;)
+    @Operation(summary = &quot;Usuario actual (requiere Bearer token)&quot;)
+    public ResponseEntity&lt;AuthResponseDTO&gt; getCurrentUser(@RequestHeader(&quot;Authorization&quot;) String authHeader) {
+<span class="fc" id="L43">        String token = authHeader.replace(&quot;Bearer &quot;, &quot;&quot;).trim();</span>
+<span class="fc" id="L44">        AuthResponseDTO response = authService.getCurrentUser(token);</span>
+<span class="fc" id="L45">        return ResponseEntity.ok(response);</span>
+    }
+
+    @PostMapping(&quot;/refresh&quot;)
+    @Operation(summary = &quot;Refrescar token de acceso&quot;)
+    public ResponseEntity&lt;AuthResponseDTO&gt; refresh(@Valid @RequestBody RefreshTokenRequestDTO request) {
+<span class="fc" id="L51">        AuthResponseDTO response = authService.refreshToken(request);</span>
+<span class="fc" id="L52">        return ResponseEntity.ok(response);</span>
+    }
+
+    @GetMapping(&quot;/verify-email&quot;)
+    @Operation(summary = &quot;Verificar email con token&quot;)
+    public ResponseEntity&lt;Map&lt;String, String&gt;&gt; verifyEmail(@RequestParam String token) {
+<span class="fc" id="L58">        authService.verifyEmail(token);</span>
+<span class="fc" id="L59">        return ResponseEntity.ok(Map.of(&quot;status&quot;, &quot;success&quot;, &quot;message&quot;, &quot;Email verificado exitosamente&quot;));</span>
+    }
+
+    @PostMapping(&quot;/resend-verification&quot;)
+    @Operation(summary = &quot;Reenviar email de verificación (regenera token)&quot;)
+    public ResponseEntity&lt;Map&lt;String, String&gt;&gt; resendVerification(@RequestParam String email) {
+<span class="fc" id="L65">        authService.resendVerificationEmail(email);</span>
+<span class="fc" id="L66">        return ResponseEntity.ok(Map.of(&quot;status&quot;, &quot;success&quot;, &quot;message&quot;, &quot;Email de verificación reenviado&quot;));</span>
+    }
+
+    @PostMapping(&quot;/forgot-password&quot;)
+    @Operation(summary = &quot;Solicitar restablecimiento de contraseña (envía email si el usuario existe)&quot;)
+    public ResponseEntity&lt;Map&lt;String, String&gt;&gt; forgotPassword(@Valid @RequestBody ForgotPasswordRequestDTO request) {
+<span class="fc" id="L72">        authService.forgotPassword(request);</span>
+<span class="fc" id="L73">        return ResponseEntity.ok(Map.of(&quot;message&quot;, &quot;Si el email está registrado, recibirás un enlace para restablecer tu contraseña.&quot;));</span>
+    }
+
+    @PostMapping(&quot;/reset-password&quot;)
+    @Operation(summary = &quot;Restablecer contraseña con el token del email&quot;)
+    public ResponseEntity&lt;Map&lt;String, String&gt;&gt; resetPassword(@Valid @RequestBody ResetPasswordRequestDTO request) {
+<span class="fc" id="L79">        authService.resetPassword(request);</span>
+<span class="fc" id="L80">        return ResponseEntity.ok(Map.of(&quot;status&quot;, &quot;success&quot;, &quot;message&quot;, &quot;Contraseña actualizada correctamente&quot;));</span>
+    }
+
+    @PostMapping(&quot;/change-password&quot;)
+    @Operation(summary = &quot;Cambiar contraseña (requiere Bearer token)&quot;)
+    public ResponseEntity&lt;Map&lt;String, String&gt;&gt; changePassword(@Valid @RequestBody ChangePasswordRequestDTO request, Authentication authentication) {
+<span class="fc bfc" id="L86" title="All 4 branches covered.">        if (authentication == null || !(authentication.getPrincipal() instanceof Long)) {</span>
+<span class="fc" id="L87">            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();</span>
+        }
+<span class="fc" id="L89">        Long userId = (Long) authentication.getPrincipal();</span>
+<span class="fc" id="L90">        authService.changePassword(userId, request);</span>
+<span class="fc" id="L91">        return ResponseEntity.ok(Map.of(&quot;status&quot;, &quot;success&quot;, &quot;message&quot;, &quot;Contraseña actualizada correctamente&quot;));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

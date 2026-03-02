@@ -113,7 +113,13 @@ public class BotOrchestrator {
                     .timestamp(LocalDateTime.now())
                     .build();
             messageService.addMessage(context, botMessage);
-            subscriptionClient.recordMessage(platformUserId);
+            // Idempotencia: requestId del cliente, o sessionId+hash(mensaje) para deduplicar reintentos
+            String idempotencyKey = request.getRequestId() != null && !request.getRequestId().isBlank()
+                    ? request.getRequestId()
+                    : (request.getSessionId() != null && request.getMessage() != null
+                            ? request.getSessionId() + "-" + Integer.toHexString((request.getSessionId() + "|" + request.getMessage()).hashCode())
+                            : null);
+            subscriptionClient.recordMessage(platformUserId, idempotencyKey);
             webhookClient.dispatch(platformUserId, "message_processed", Map.of(
                     "botId", request.getBotId(),
                     "sessionId", context.getSessionId(),

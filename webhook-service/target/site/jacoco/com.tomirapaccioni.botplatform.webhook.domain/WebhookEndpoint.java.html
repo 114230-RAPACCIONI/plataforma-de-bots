@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>WebhookEndpoint.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">webhook-service</a> &gt; <a href="index.source.html" class="el_package">com.tomirapaccioni.botplatform.webhook.domain</a> &gt; <span class="el_source">WebhookEndpoint.java</span></div><h1>WebhookEndpoint.java</h1><pre class="source lang-java linenums">package com.tomirapaccioni.botplatform.webhook.domain;
+
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+@Entity
+@Table(name = &quot;webhook_endpoints&quot;, indexes = {
+    @Index(name = &quot;idx_webhook_user_id&quot;, columnList = &quot;user_id&quot;),
+    @Index(name = &quot;idx_webhook_active&quot;, columnList = &quot;active&quot;)
+})
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class WebhookEndpoint {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = &quot;user_id&quot;, nullable = false)
+    private Long userId;
+
+    @Column(name = &quot;url&quot;, nullable = false, length = 2048)
+    private String url;
+
+    /**
+     * Secret para firmar el payload (HMAC). Almacenado para generar X-Webhook-Signature.
+     */
+    @Column(name = &quot;secret&quot;, length = 512)
+    private String secret;
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = &quot;webhook_endpoint_events&quot;, joinColumns = @JoinColumn(name = &quot;webhook_endpoint_id&quot;))
+    @Column(name = &quot;event_type&quot;, length = 50)
+    @Enumerated(EnumType.STRING)
+    @Builder.Default
+    private List&lt;WebhookEventType&gt; events = new ArrayList&lt;&gt;();
+
+    @Column(name = &quot;active&quot;, nullable = false)
+    @Builder.Default
+    private Boolean active = true;
+
+    @Column(name = &quot;created_at&quot;, nullable = false, updatable = false)
+    private LocalDateTime createdAt;
+
+    @PrePersist
+    protected void onCreate() {
+<span class="pc bpc" id="L56" title="1 of 2 branches missed.">        if (createdAt == null) createdAt = LocalDateTime.now();</span>
+<span class="fc" id="L57">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

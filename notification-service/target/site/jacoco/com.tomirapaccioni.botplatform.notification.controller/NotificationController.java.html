@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>NotificationController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">notification-service</a> &gt; <a href="index.source.html" class="el_package">com.tomirapaccioni.botplatform.notification.controller</a> &gt; <span class="el_source">NotificationController.java</span></div><h1>NotificationController.java</h1><pre class="source lang-java linenums">package com.tomirapaccioni.botplatform.notification.controller;
+
+import com.tomirapaccioni.botplatform.notification.application.dto.*;
+import com.tomirapaccioni.botplatform.notification.application.service.NotificationApplicationService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+
+<span class="fc" id="L15">@Slf4j</span>
+@RestController
+@RequestMapping(&quot;/api/notifications&quot;)
+@RequiredArgsConstructor
+@Tag(name = &quot;Notificaciones&quot;, description = &quot;Envío de emails (verificación, bienvenida, suscripción, límites)&quot;)
+public class NotificationController {
+
+    private final NotificationApplicationService notificationApplicationService;
+
+    @PostMapping(&quot;/verification&quot;)
+    @Operation(summary = &quot;Email de verificación&quot;)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; sendVerification(@Valid @RequestBody VerificationRequest request) {
+<span class="fc" id="L27">        boolean ok = notificationApplicationService.sendVerification(request);</span>
+<span class="fc" id="L28">        return ResponseEntity.ok(Map.of(&quot;sent&quot;, ok, &quot;type&quot;, &quot;verification&quot;));</span>
+    }
+
+    @PostMapping(&quot;/password-reset&quot;)
+    @Operation(summary = &quot;Email para restablecer contraseña&quot;)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; sendPasswordReset(@Valid @RequestBody PasswordResetRequest request) {
+<span class="fc" id="L34">        boolean ok = notificationApplicationService.sendPasswordReset(request);</span>
+<span class="fc" id="L35">        return ResponseEntity.ok(Map.of(&quot;sent&quot;, ok, &quot;type&quot;, &quot;password-reset&quot;));</span>
+    }
+
+    @PostMapping(&quot;/welcome&quot;)
+    @Operation(summary = &quot;Email de bienvenida&quot;)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; sendWelcome(@Valid @RequestBody WelcomeRequest request) {
+<span class="fc" id="L41">        boolean ok = notificationApplicationService.sendWelcome(request);</span>
+<span class="fc" id="L42">        return ResponseEntity.ok(Map.of(&quot;sent&quot;, ok, &quot;type&quot;, &quot;welcome&quot;));</span>
+    }
+
+    @PostMapping(&quot;/subscription-activated&quot;)
+    @Operation(summary = &quot;Email de suscripción activada&quot;)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; sendSubscriptionActivated(@Valid @RequestBody SubscriptionActivatedRequest request) {
+<span class="fc" id="L48">        boolean ok = notificationApplicationService.sendSubscriptionActivated(request);</span>
+<span class="fc" id="L49">        return ResponseEntity.ok(Map.of(&quot;sent&quot;, ok, &quot;type&quot;, &quot;subscription-activated&quot;));</span>
+    }
+
+    @PostMapping(&quot;/payment-failed&quot;)
+    @Operation(summary = &quot;Email de pago fallido&quot;)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; sendPaymentFailed(@Valid @RequestBody PaymentFailedRequest request) {
+<span class="fc" id="L55">        boolean ok = notificationApplicationService.sendPaymentFailed(request);</span>
+<span class="fc" id="L56">        return ResponseEntity.ok(Map.of(&quot;sent&quot;, ok, &quot;type&quot;, &quot;payment-failed&quot;));</span>
+    }
+
+    @PostMapping(&quot;/message-limit&quot;)
+    @Operation(summary = &quot;Email de límite de mensajes (advertencia o alcanzado)&quot;)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; sendMessageLimit(@Valid @RequestBody MessageLimitRequest request) {
+<span class="fc" id="L62">        boolean ok = notificationApplicationService.sendMessageLimit(request);</span>
+<span class="fc" id="L63">        return ResponseEntity.ok(Map.of(&quot;sent&quot;, ok, &quot;type&quot;, &quot;message-limit&quot;));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

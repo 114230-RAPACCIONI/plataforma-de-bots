@@ -2,9 +2,9 @@ package com.tomirapaccioni.botplatform.payment.controller;
 
 import com.tomirapaccioni.botplatform.payment.application.dto.CreatePreferenceResult;
 import com.tomirapaccioni.botplatform.payment.application.dto.TransactionDTO;
+import com.tomirapaccioni.botplatform.payment.application.port.CurrentUserProvider;
 import com.tomirapaccioni.botplatform.payment.application.service.PaymentApplicationService;
 import com.tomirapaccioni.botplatform.payment.domain.SubscriptionPlan;
-import com.tomirapaccioni.botplatform.payment.infrastructure.security.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +23,7 @@ import java.util.Map;
 public class PaymentController {
 
     private final PaymentApplicationService paymentService;
+    private final CurrentUserProvider currentUserProvider;
 
     @PostMapping("/create-preference")
     @Operation(summary = "Crear suscripción de pago (Mercado Pago)")
@@ -31,7 +32,7 @@ public class PaymentController {
             @RequestParam(required = false, defaultValue = "") String backUrl,
             @RequestHeader(value = "Authorization", required = false) String authorization) {
 
-        Long userId = SecurityUtils.getCurrentUserId();
+        Long userId = currentUserProvider.getCurrentUserId();
         if (userId == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "No autorizado"));
         }
@@ -41,12 +42,7 @@ public class PaymentController {
         }
         try {
             CreatePreferenceResult result = paymentService.createPreference(userId, plan, backUrl, authorization);
-            return ResponseEntity.ok(Map.of(
-                    "preference_url", result.getPreferenceUrl(),
-                    "plan", result.getPlan(),
-                    "amount", result.getAmount(),
-                    "currency", result.getCurrency()
-            ));
+            return ResponseEntity.ok(result);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
@@ -79,7 +75,7 @@ public class PaymentController {
     @GetMapping("/status/{paymentId}")
     @Operation(summary = "Estado de un pago")
     public ResponseEntity<TransactionDTO> getStatus(@PathVariable String paymentId) {
-        Long userId = SecurityUtils.getCurrentUserId();
+        Long userId = currentUserProvider.getCurrentUserId();
         TransactionDTO tx = paymentService.getPaymentStatus(paymentId, userId);
         if (tx == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(tx);

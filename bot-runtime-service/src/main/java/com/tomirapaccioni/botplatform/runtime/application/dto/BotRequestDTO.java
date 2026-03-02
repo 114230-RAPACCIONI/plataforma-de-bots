@@ -29,5 +29,10 @@ public class BotRequestDTO {
 
     @Size(max = 255)
     private String sessionId;
+
+    /** Clave de idempotencia opcional: si el cliente reintenta, enviar el mismo valor para evitar doble conteo de uso. */
+    @Size(max = 255)
+    private String requestId;
+
     private Map<String, Object> metadata;
 }

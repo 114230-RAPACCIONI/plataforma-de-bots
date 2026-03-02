@@ -1,0 +1,337 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SubscriptionApplicationService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">subscription-service</a> &gt; <a href="index.source.html" class="el_package">com.tomirapaccioni.botplatform.subscription.application.service</a> &gt; <span class="el_source">SubscriptionApplicationService.java</span></div><h1>SubscriptionApplicationService.java</h1><pre class="source lang-java linenums">package com.tomirapaccioni.botplatform.subscription.application.service;
+
+import com.tomirapaccioni.botplatform.subscription.application.dto.UsageSummary;
+import com.tomirapaccioni.botplatform.subscription.domain.Subscription;
+import com.tomirapaccioni.botplatform.subscription.domain.SubscriptionPlan;
+import com.tomirapaccioni.botplatform.subscription.domain.SubscriptionStatus;
+import com.tomirapaccioni.botplatform.subscription.domain.Usage;
+import com.tomirapaccioni.botplatform.subscription.domain.UsageIdempotencyRecord;
+import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.AuditClient;
+import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.BotCatalogClient;
+import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.IdentityClient;
+import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.NotificationClient;
+import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.WebhookClient;
+import com.tomirapaccioni.botplatform.subscription.infrastructure.persistence.SubscriptionRepository;
+import com.tomirapaccioni.botplatform.subscription.infrastructure.persistence.UsageIdempotencyRepository;
+import com.tomirapaccioni.botplatform.subscription.infrastructure.persistence.UsageRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+<span class="fc" id="L30">@Slf4j</span>
+@Service
+@RequiredArgsConstructor
+public class SubscriptionApplicationService {
+
+    private final SubscriptionRepository subscriptionRepository;
+    private final UsageRepository usageRepository;
+    private final UsageIdempotencyRepository usageIdempotencyRepository;
+    private final InvoiceService invoiceService;
+    private final BotCatalogClient botCatalogClient;
+    private final IdentityClient identityClient;
+    private final NotificationClient notificationClient;
+    private final AuditClient auditClient;
+    private final WebhookClient webhookClient;
+
+    @Transactional
+    public Subscription createInitialSubscription(Long userId) {
+<span class="fc bfc" id="L47" title="All 2 branches covered.">        if (subscriptionRepository.findByUserId(userId).isPresent()) {</span>
+<span class="fc" id="L48">            return subscriptionRepository.findByUserId(userId).get();</span>
+        }
+<span class="fc" id="L50">        LocalDateTime now = LocalDateTime.now();</span>
+<span class="fc" id="L51">        Subscription sub = Subscription.builder()</span>
+<span class="fc" id="L52">                .userId(userId)</span>
+<span class="fc" id="L53">                .plan(SubscriptionPlan.FREE)</span>
+<span class="fc" id="L54">                .status(SubscriptionStatus.TRIAL)</span>
+<span class="fc" id="L55">                .startDate(now)</span>
+<span class="fc" id="L56">                .endDate(now.plusDays(14))</span>
+<span class="fc" id="L57">                .nextBillingDate(now.plusDays(14))</span>
+<span class="fc" id="L58">                .build();</span>
+<span class="fc" id="L59">        return subscriptionRepository.save(sub);</span>
+    }
+
+    public Optional&lt;Subscription&gt; getActiveSubscription(Long userId) {
+<span class="fc" id="L63">        Optional&lt;Subscription&gt; opt = subscriptionRepository.findByUserId(userId);</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">        if (opt.isEmpty()) return Optional.empty();</span>
+<span class="fc" id="L65">        Subscription sub = opt.get();</span>
+<span class="fc bfc" id="L66" title="All 2 branches covered.">        if (sub.isExpired()) return Optional.empty();</span>
+<span class="fc" id="L67">        return Optional.of(sub);</span>
+    }
+
+    public List&lt;Subscription&gt; getUserSubscriptions(Long userId) {
+<span class="fc" id="L71">        return subscriptionRepository.findAllByUserId(userId);</span>
+    }
+
+    @Transactional
+    public Subscription subscribeToPlan(Long userId, SubscriptionPlan plan) {
+<span class="fc" id="L76">        Optional&lt;Subscription&gt; existingOpt = subscriptionRepository.findByUserId(userId);</span>
+<span class="fc" id="L77">        LocalDateTime now = LocalDateTime.now();</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">        if (existingOpt.isPresent()) {</span>
+<span class="fc" id="L79">            Subscription existing = existingOpt.get();</span>
+<span class="fc" id="L80">            existing.setPlan(plan);</span>
+<span class="fc" id="L81">            existing.setStatus(SubscriptionStatus.ACTIVE);</span>
+<span class="fc" id="L82">            existing.setStartDate(now);</span>
+<span class="fc" id="L83">            existing.setNextBillingDate(now.plusMonths(1));</span>
+<span class="fc" id="L84">            existing.setEndDate(null);</span>
+<span class="fc" id="L85">            return subscriptionRepository.save(existing);</span>
+        }
+<span class="fc" id="L87">        Subscription sub = Subscription.builder()</span>
+<span class="fc" id="L88">                .userId(userId)</span>
+<span class="fc" id="L89">                .plan(plan)</span>
+<span class="fc" id="L90">                .status(SubscriptionStatus.ACTIVE)</span>
+<span class="fc" id="L91">                .startDate(now)</span>
+<span class="fc" id="L92">                .nextBillingDate(now.plusMonths(1))</span>
+<span class="fc" id="L93">                .build();</span>
+<span class="fc" id="L94">        return subscriptionRepository.save(sub);</span>
+    }
+
+    @Transactional
+    public Subscription changePlan(Long userId, SubscriptionPlan newPlan) {
+<span class="fc" id="L99">        Subscription sub = subscriptionRepository.findByUserId(userId)</span>
+<span class="fc" id="L100">                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;El usuario no tiene una suscripción activa&quot;));</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        if (!sub.isActive()) throw new IllegalStateException(&quot;La suscripción no está activa&quot;);</span>
+<span class="fc" id="L102">        String planFrom = sub.getPlan().name();</span>
+<span class="fc" id="L103">        sub.setPlan(newPlan);</span>
+<span class="fc" id="L104">        Subscription saved = subscriptionRepository.save(sub);</span>
+<span class="fc" id="L105">        auditClient.record(userId, &quot;change_plan&quot;, &quot;subscription&quot;, null, planFrom + &quot;-&gt;&quot; + newPlan.name());</span>
+<span class="fc" id="L106">        webhookClient.dispatch(userId, &quot;plan_upgraded&quot;, Map.of(&quot;plan&quot;, newPlan.name(), &quot;previousPlan&quot;, planFrom));</span>
+<span class="fc" id="L107">        return saved;</span>
+    }
+
+    @Transactional
+    public Subscription cancelSubscription(Long userId) {
+<span class="fc" id="L112">        Subscription sub = subscriptionRepository.findByUserId(userId)</span>
+<span class="fc" id="L113">                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;El usuario no tiene una suscripción activa&quot;));</span>
+<span class="fc" id="L114">        sub.setStatus(SubscriptionStatus.CANCELLED);</span>
+<span class="fc" id="L115">        return subscriptionRepository.save(sub);</span>
+    }
+
+    public int getBotLimit(SubscriptionPlan plan) {
+<span class="fc" id="L119">        return plan.getBotLimit();</span>
+    }
+
+    /**
+     * Cantidad de bots del usuario (consulta a bot-catalog-service). 0 si no está configurado o falla.
+     */
+    public int getBotCountForUser(Long userId) {
+<span class="fc bfc" id="L126" title="All 2 branches covered.">        if (userId == null) return 0;</span>
+<span class="fc" id="L127">        return botCatalogClient.getBotCountByUserId(userId);</span>
+    }
+
+    public List&lt;Map&lt;String, Object&gt;&gt; getBotsByUserId(Long userId) {
+<span class="fc bfc" id="L131" title="All 2 branches covered.">        if (userId == null) return List.of();</span>
+<span class="fc" id="L132">        return botCatalogClient.getBotsByUserId(userId);</span>
+    }
+
+    public int getMessageLimit(SubscriptionPlan plan) {
+<span class="fc" id="L136">        return plan.getMessageLimit();</span>
+    }
+
+    public boolean canCreateBot(Long userId, int currentBotCount) {
+<span class="fc" id="L140">        Optional&lt;Subscription&gt; opt = getActiveSubscription(userId);</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">        if (opt.isEmpty()) return false;</span>
+<span class="fc" id="L142">        int limit = getBotLimit(opt.get().getPlan());</span>
+<span class="fc bfc" id="L143" title="All 2 branches covered.">        if (limit == -1) return true;</span>
+<span class="fc bfc" id="L144" title="All 2 branches covered.">        return currentBotCount &lt; limit;</span>
+    }
+
+    public boolean canProcessMessage(Long userId) {
+<span class="fc" id="L148">        Optional&lt;Subscription&gt; opt = getActiveSubscription(userId);</span>
+<span class="fc bfc" id="L149" title="All 2 branches covered.">        if (opt.isEmpty()) return false;</span>
+<span class="fc" id="L150">        int limit = getMessageLimit(opt.get().getPlan());</span>
+<span class="fc bfc" id="L151" title="All 2 branches covered.">        if (limit == -1) return true;</span>
+<span class="fc bfc" id="L152" title="All 2 branches covered.">        return getCurrentMessageCount(userId) &lt; limit;</span>
+    }
+
+    public int getCurrentMessageCount(Long userId) {
+<span class="fc" id="L156">        YearMonth current = YearMonth.now();</span>
+<span class="fc" id="L157">        Integer count = usageRepository.getMessageCountForPeriod(userId, current.getYear(), current.getMonthValue());</span>
+<span class="fc bfc" id="L158" title="All 2 branches covered.">        return count != null ? count : 0;</span>
+    }
+
+    public double getUsagePercentage(Long userId) {
+<span class="fc" id="L162">        Optional&lt;Subscription&gt; opt = getActiveSubscription(userId);</span>
+<span class="fc bfc" id="L163" title="All 2 branches covered.">        if (opt.isEmpty()) return 0.0;</span>
+<span class="fc" id="L164">        int limit = getMessageLimit(opt.get().getPlan());</span>
+<span class="fc bfc" id="L165" title="All 2 branches covered.">        if (limit == -1) return -1.0;</span>
+<span class="fc" id="L166">        int current = getCurrentMessageCount(userId);</span>
+<span class="fc" id="L167">        return (current * 100.0) / limit;</span>
+    }
+
+    /**
+     * Resumen de uso del usuario: mensajes, bots, límites y desglose por bot/API key.
+     */
+    public UsageSummary getUsageSummary(Long userId) {
+<span class="fc" id="L174">        int currentCount = getCurrentMessageCount(userId);</span>
+<span class="fc" id="L175">        double usagePercentage = getUsagePercentage(userId);</span>
+<span class="fc" id="L176">        int botCount = getBotCountForUser(userId);</span>
+<span class="fc" id="L177">        List&lt;Map&lt;String, Object&gt;&gt; byBot = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L178" title="All 2 branches covered.">        for (Map&lt;String, Object&gt; bot : getBotsByUserId(userId)) {</span>
+<span class="fc" id="L179">            Object id = bot.get(&quot;id&quot;);</span>
+<span class="fc" id="L180">            byBot.add(Map.of(</span>
+<span class="pc bpc" id="L181" title="1 of 2 branches missed.">                    &quot;botId&quot;, id != null ? id.toString() : &quot;&quot;,</span>
+<span class="fc" id="L182">                    &quot;messages&quot;, 0</span>
+            ));
+<span class="fc" id="L184">        }</span>
+<span class="fc" id="L185">        Optional&lt;Subscription&gt; subOpt = getActiveSubscription(userId);</span>
+<span class="fc bfc" id="L186" title="All 2 branches covered.">        if (subOpt.isPresent()) {</span>
+<span class="fc" id="L187">            Subscription sub = subOpt.get();</span>
+<span class="fc" id="L188">            return UsageSummary.builder()</span>
+<span class="fc" id="L189">                    .currentCount(currentCount)</span>
+<span class="fc" id="L190">                    .botCount(botCount)</span>
+<span class="fc" id="L191">                    .usagePercentage(usagePercentage)</span>
+<span class="fc" id="L192">                    .messageLimit(getMessageLimit(sub.getPlan()))</span>
+<span class="fc" id="L193">                    .botLimit(getBotLimit(sub.getPlan()))</span>
+<span class="fc" id="L194">                    .plan(sub.getPlan().name())</span>
+<span class="fc" id="L195">                    .byBot(byBot)</span>
+<span class="fc" id="L196">                    .byApiKey(List.of())</span>
+<span class="fc" id="L197">                    .build();</span>
+        }
+<span class="fc" id="L199">        return UsageSummary.builder()</span>
+<span class="fc" id="L200">                .currentCount(currentCount)</span>
+<span class="fc" id="L201">                .botCount(botCount)</span>
+<span class="fc" id="L202">                .usagePercentage(usagePercentage)</span>
+<span class="fc" id="L203">                .messageLimit(0)</span>
+<span class="fc" id="L204">                .botLimit(0)</span>
+<span class="fc" id="L205">                .plan(&quot;NONE&quot;)</span>
+<span class="fc" id="L206">                .byBot(byBot)</span>
+<span class="fc" id="L207">                .byApiKey(List.of())</span>
+<span class="fc" id="L208">                .build();</span>
+    }
+
+    /**
+     * Registra un mensaje para el usuario. Si se proporciona idempotencyKey y ya fue procesado, no incrementa (idempotente).
+     */
+    @Transactional
+    public Usage recordMessage(Long userId) {
+<span class="fc" id="L216">        return recordMessage(userId, null);</span>
+    }
+
+    @Transactional
+    public Usage recordMessage(Long userId, String idempotencyKey) {
+<span class="pc bpc" id="L221" title="1 of 4 branches missed.">        if (idempotencyKey != null &amp;&amp; !idempotencyKey.isBlank()) {</span>
+<span class="fc bfc" id="L222" title="All 2 branches covered.">            if (usageIdempotencyRepository.existsByIdempotencyKey(idempotencyKey)) {</span>
+<span class="fc" id="L223">                log.debug(&quot;Idempotencia: clave {} ya procesada, no se incrementa uso&quot;, idempotencyKey);</span>
+<span class="fc" id="L224">                YearMonth current = YearMonth.now();</span>
+<span class="fc" id="L225">                return usageRepository.findByUserIdAndPeriodYearAndPeriodMonth(userId, current.getYear(), current.getMonthValue())</span>
+<span class="pc" id="L226">                        .orElseThrow(() -&gt; new IllegalStateException(&quot;Usage no encontrado para userId=&quot; + userId));</span>
+            }
+            try {
+<span class="fc" id="L229">                usageIdempotencyRepository.save(UsageIdempotencyRecord.builder()</span>
+<span class="fc" id="L230">                        .idempotencyKey(idempotencyKey)</span>
+<span class="fc" id="L231">                        .userId(userId)</span>
+<span class="fc" id="L232">                        .build());</span>
+<span class="nc" id="L233">            } catch (DataIntegrityViolationException e) {</span>
+<span class="nc" id="L234">                log.debug(&quot;Idempotencia: clave {} ya insertada por otro hilo&quot;, idempotencyKey);</span>
+<span class="nc" id="L235">                YearMonth current = YearMonth.now();</span>
+<span class="nc" id="L236">                return usageRepository.findByUserIdAndPeriodYearAndPeriodMonth(userId, current.getYear(), current.getMonthValue())</span>
+<span class="nc" id="L237">                        .orElseThrow(() -&gt; new IllegalStateException(&quot;Usage no encontrado para userId=&quot; + userId));</span>
+<span class="fc" id="L238">            }</span>
+        }
+<span class="fc" id="L240">        YearMonth current = YearMonth.now();</span>
+<span class="fc" id="L241">        Usage usage = usageRepository.findByUserIdAndPeriodYearAndPeriodMonth(userId, current.getYear(), current.getMonthValue())</span>
+<span class="fc" id="L242">                .orElseGet(() -&gt; {</span>
+<span class="fc" id="L243">                    Usage u = Usage.builder()</span>
+<span class="fc" id="L244">                            .userId(userId)</span>
+<span class="fc" id="L245">                            .periodYear(current.getYear())</span>
+<span class="fc" id="L246">                            .periodMonth(current.getMonthValue())</span>
+<span class="fc" id="L247">                            .messageCount(0)</span>
+<span class="fc" id="L248">                            .build();</span>
+<span class="fc" id="L249">                    return usageRepository.save(u);</span>
+                });
+<span class="fc" id="L251">        usage.incrementMessageCount();</span>
+<span class="fc" id="L252">        usage = usageRepository.save(usage);</span>
+<span class="fc" id="L253">        checkAndNotifyLimits(userId, usage.getMessageCount());</span>
+<span class="fc" id="L254">        Optional&lt;Subscription&gt; subOpt = getActiveSubscription(userId);</span>
+<span class="pc bpc" id="L255" title="1 of 2 branches missed.">        if (subOpt.isPresent()) {</span>
+<span class="fc" id="L256">            int limit = getMessageLimit(subOpt.get().getPlan());</span>
+<span class="pc bpc" id="L257" title="2 of 4 branches missed.">            if (limit != -1 &amp;&amp; usage.getMessageCount() &gt;= limit) {</span>
+<span class="nc" id="L258">                webhookClient.dispatch(userId, &quot;limit_reached&quot;, Map.of(</span>
+<span class="nc" id="L259">                        &quot;messageCount&quot;, usage.getMessageCount(),</span>
+<span class="nc" id="L260">                        &quot;limit&quot;, limit</span>
+                ));
+            }
+        }
+<span class="fc" id="L264">        return usage;</span>
+    }
+
+    @Transactional
+    public Subscription activateSubscriptionAfterPayment(Long userId, SubscriptionPlan plan, String externalPaymentId) {
+<span class="fc" id="L269">        Optional&lt;Subscription&gt; existingOpt = subscriptionRepository.findByUserId(userId);</span>
+<span class="fc" id="L270">        LocalDateTime now = LocalDateTime.now();</span>
+        Subscription sub;
+<span class="fc bfc" id="L272" title="All 2 branches covered.">        if (existingOpt.isPresent()) {</span>
+<span class="fc" id="L273">            sub = existingOpt.get();</span>
+<span class="pc bpc" id="L274" title="1 of 4 branches missed.">            if (externalPaymentId != null &amp;&amp; externalPaymentId.equals(sub.getExternalSubscriptionId())</span>
+<span class="pc bpc" id="L275" title="2 of 4 branches missed.">                    &amp;&amp; sub.getPlan() == plan &amp;&amp; sub.getStatus() == SubscriptionStatus.ACTIVE) {</span>
+<span class="fc" id="L276">                log.debug(&quot;Idempotencia: mismo pago ya aplicado userId={} externalId={}&quot;, userId, externalPaymentId);</span>
+<span class="fc" id="L277">                return sub;</span>
+            }
+<span class="fc" id="L279">            sub.setPlan(plan);</span>
+<span class="fc" id="L280">            sub.setStatus(SubscriptionStatus.ACTIVE);</span>
+<span class="fc" id="L281">            sub.setStartDate(now);</span>
+<span class="fc" id="L282">            sub.setNextBillingDate(now.plusMonths(1));</span>
+<span class="fc" id="L283">            sub.setEndDate(null);</span>
+<span class="fc" id="L284">            sub.setExternalSubscriptionId(externalPaymentId);</span>
+        } else {
+<span class="fc" id="L286">            sub = Subscription.builder()</span>
+<span class="fc" id="L287">                    .userId(userId)</span>
+<span class="fc" id="L288">                    .plan(plan)</span>
+<span class="fc" id="L289">                    .status(SubscriptionStatus.ACTIVE)</span>
+<span class="fc" id="L290">                    .startDate(now)</span>
+<span class="fc" id="L291">                    .nextBillingDate(now.plusMonths(1))</span>
+<span class="fc" id="L292">                    .externalSubscriptionId(externalPaymentId)</span>
+<span class="fc" id="L293">                    .build();</span>
+        }
+<span class="fc" id="L295">        sub = subscriptionRepository.save(sub);</span>
+<span class="fc" id="L296">        auditClient.record(userId, &quot;change_plan&quot;, &quot;subscription&quot;, null, &quot;payment:&quot; + plan.name());</span>
+<span class="fc" id="L297">        invoiceService.ensureInvoiceForPayment(userId, plan);</span>
+<span class="fc" id="L298">        IdentityClient.UserInfo user = identityClient.getUserById(userId);</span>
+<span class="pc bpc" id="L299" title="1 of 4 branches missed.">        if (user != null &amp;&amp; user.email != null) {</span>
+<span class="fc" id="L300">            notificationClient.sendSubscriptionActivated(user.email, user.name, plan.name());</span>
+        }
+<span class="fc" id="L302">        webhookClient.dispatch(userId, &quot;plan_upgraded&quot;, Map.of(&quot;plan&quot;, plan.name(), &quot;source&quot;, &quot;payment&quot;));</span>
+<span class="fc" id="L303">        return sub;</span>
+    }
+
+    @Transactional
+    public void handleFailedPayment(Long userId, String externalPaymentId) {
+<span class="fc" id="L308">        subscriptionRepository.findByUserId(userId).ifPresent(sub -&gt; {</span>
+<span class="pc bpc" id="L309" title="1 of 2 branches missed.">            if (sub.isActive()) {</span>
+<span class="fc" id="L310">                sub.setStatus(SubscriptionStatus.PAST_DUE);</span>
+<span class="fc" id="L311">                subscriptionRepository.save(sub);</span>
+<span class="fc" id="L312">                IdentityClient.UserInfo user = identityClient.getUserById(userId);</span>
+<span class="pc bpc" id="L313" title="2 of 4 branches missed.">                if (user != null &amp;&amp; user.email != null) {</span>
+<span class="fc" id="L314">                    notificationClient.sendPaymentFailed(user.email, user.name, sub.getPlan().name());</span>
+                }
+<span class="fc" id="L316">                webhookClient.dispatch(userId, &quot;payment_failed&quot;, Map.of(&quot;plan&quot;, sub.getPlan().name()));</span>
+            }
+<span class="fc" id="L318">        });</span>
+<span class="fc" id="L319">    }</span>
+
+    private void checkAndNotifyLimits(Long userId, int currentCount) {
+<span class="fc" id="L322">        Optional&lt;Subscription&gt; opt = getActiveSubscription(userId);</span>
+<span class="pc bpc" id="L323" title="1 of 2 branches missed.">        if (opt.isEmpty()) return;</span>
+<span class="fc" id="L324">        int limit = getMessageLimit(opt.get().getPlan());</span>
+<span class="pc bpc" id="L325" title="1 of 2 branches missed.">        if (limit == -1) return;</span>
+<span class="fc" id="L326">        double usagePercentage = (currentCount * 100.0) / limit;</span>
+<span class="pc bpc" id="L327" title="6 of 8 branches missed.">        boolean shouldNotify = (usagePercentage &gt;= 80.0 &amp;&amp; usagePercentage &lt; 81.0) ||</span>
+                (usagePercentage &gt;= 100.0 &amp;&amp; usagePercentage &lt; 101.0);
+<span class="pc bpc" id="L329" title="1 of 2 branches missed.">        if (shouldNotify) {</span>
+<span class="nc" id="L330">            IdentityClient.UserInfo user = identityClient.getUserById(userId);</span>
+<span class="nc bnc" id="L331" title="All 4 branches missed.">            if (user != null &amp;&amp; user.email != null) {</span>
+<span class="nc" id="L332">                notificationClient.sendMessageLimit(user.email, user.name, currentCount, limit, usagePercentage);</span>
+            }
+        }
+<span class="fc" id="L335">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

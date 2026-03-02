@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JwtValidator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">payment-service</a> &gt; <a href="index.source.html" class="el_package">com.tomirapaccioni.botplatform.payment.infrastructure.security</a> &gt; <span class="el_source">JwtValidator.java</span></div><h1>JwtValidator.java</h1><pre class="source lang-java linenums">package com.tomirapaccioni.botplatform.payment.infrastructure.security;
+
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * Valida JWT emitido por identity-service y extrae userId (mismo secret).
+ */
+<span class="fc" id="L16">@Slf4j</span>
+@Component
+<span class="fc" id="L18">public class JwtValidator {</span>
+
+    @Value(&quot;${jwt.secret:}&quot;)
+    private String secret;
+
+    public Long getUserIdFromToken(String bearerToken) {
+<span class="fc bfc" id="L24" title="All 4 branches covered.">        if (bearerToken == null || bearerToken.isBlank()) return null;</span>
+<span class="fc bfc" id="L25" title="All 2 branches covered.">        String token = bearerToken.startsWith(&quot;Bearer &quot;) ? bearerToken.substring(7).trim() : bearerToken.trim();</span>
+<span class="pc bpc" id="L26" title="1 of 2 branches missed.">        if (token.isEmpty()) return null;</span>
+        try {
+<span class="fc" id="L28">            Claims claims = Jwts.parser()</span>
+<span class="fc" id="L29">                    .verifyWith(getSigningKey())</span>
+<span class="fc" id="L30">                    .build()</span>
+<span class="fc" id="L31">                    .parseSignedClaims(token)</span>
+<span class="fc" id="L32">                    .getPayload();</span>
+<span class="fc" id="L33">            Object userIdObj = claims.get(&quot;userId&quot;);</span>
+<span class="pc bpc" id="L34" title="1 of 2 branches missed.">            if (userIdObj instanceof Integer) return ((Integer) userIdObj).longValue();</span>
+<span class="nc bnc" id="L35" title="All 2 branches missed.">            if (userIdObj instanceof Long) return (Long) userIdObj;</span>
+<span class="nc" id="L36">            return null;</span>
+<span class="fc" id="L37">        } catch (Exception e) {</span>
+<span class="fc" id="L38">            log.debug(&quot;Token inválido: {}&quot;, e.getMessage());</span>
+<span class="fc" id="L39">            return null;</span>
+        }
+    }
+
+    public boolean isValidAccessToken(String bearerToken) {
+<span class="pc bpc" id="L44" title="1 of 4 branches missed.">        if (bearerToken == null || bearerToken.isBlank()) return false;</span>
+<span class="pc bpc" id="L45" title="1 of 2 branches missed.">        String token = bearerToken.startsWith(&quot;Bearer &quot;) ? bearerToken.substring(7).trim() : bearerToken.trim();</span>
+        try {
+<span class="fc" id="L47">            Claims claims = Jwts.parser().verifyWith(getSigningKey()).build().parseSignedClaims(token).getPayload();</span>
+<span class="fc" id="L48">            String type = claims.get(&quot;type&quot;, String.class);</span>
+<span class="pc bpc" id="L49" title="2 of 4 branches missed.">            boolean access = type == null || &quot;access&quot;.equals(type);</span>
+<span class="pc bpc" id="L50" title="2 of 4 branches missed.">            return access &amp;&amp; !claims.getExpiration().before(new java.util.Date());</span>
+<span class="fc" id="L51">        } catch (Exception e) {</span>
+<span class="fc" id="L52">            return false;</span>
+        }
+    }
+
+    private SecretKey getSigningKey() {
+<span class="pc bpc" id="L57" title="2 of 4 branches missed.">        byte[] keyBytes = (secret != null &amp;&amp; !secret.isBlank() ? secret : &quot;mySecretKeyForJWTTokenGenerationThatShouldBeAtLeast256BitsLong&quot;)</span>
+<span class="fc" id="L58">                .getBytes(StandardCharsets.UTF_8);</span>
+<span class="fc" id="L59">        return Keys.hmacShaKeyFor(keyBytes);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

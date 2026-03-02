@@ -51,6 +51,7 @@ com\tomirapaccioni\botplatform\runtime\infrastructure\ai\dto\OpenAIChatResponse$
 com\tomirapaccioni\botplatform\runtime\application\dto\BotResponseDTO$BotResponseDTOBuilder.class
 com\tomirapaccioni\botplatform\runtime\domain\intent\Intent$IntentBuilder.class
 com\tomirapaccioni\botplatform\runtime\application\service\MessageServiceImpl.class
+com\tomirapaccioni\botplatform\runtime\infrastructure\integration\WebhookClient.class
 com\tomirapaccioni\botplatform\runtime\infrastructure\integration\KnowledgeClient.class
 com\tomirapaccioni\botplatform\runtime\domain\conversation\Message.class
 com\tomirapaccioni\botplatform\runtime\infrastructure\ai\dto\OpenAIChatRequest$OpenAIChatRequestBuilder.class

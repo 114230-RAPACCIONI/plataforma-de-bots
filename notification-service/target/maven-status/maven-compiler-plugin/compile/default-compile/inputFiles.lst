@@ -9,7 +9,7 @@ C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\notification-service\src\ma
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\notification-service\src\main\java\com\tomirapaccioni\botplatform\notification\application\service\EmailTemplateService.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\notification-service\src\main\java\com\tomirapaccioni\botplatform\notification\application\service\NotificationApplicationService.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\notification-service\src\main\java\com\tomirapaccioni\botplatform\notification\config\GlobalExceptionHandler.java
-C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\notification-service\src\main\java\com\tomirapaccioni\botplatform\notification\config\InternalKeyAuthenticationFilter.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\notification-service\src\main\java\com\tomirapaccioni\botplatform\notification\config\RetryConfig.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\notification-service\src\main\java\com\tomirapaccioni\botplatform\notification\config\SecurityConfig.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\notification-service\src\main\java\com\tomirapaccioni\botplatform\notification\controller\NotificationController.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\notification-service\src\main\java\com\tomirapaccioni\botplatform\notification\domain\Channel.java
@@ -17,4 +17,6 @@ C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\notification-service\src\ma
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\notification-service\src\main\java\com\tomirapaccioni\botplatform\notification\domain\NotificationStatus.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\notification-service\src\main\java\com\tomirapaccioni\botplatform\notification\domain\NotificationType.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\notification-service\src\main\java\com\tomirapaccioni\botplatform\notification\infrastructure\persistence\NotificationRecordRepository.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\notification-service\src\main\java\com\tomirapaccioni\botplatform\notification\infrastructure\retry\Sleeper.java
+C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\notification-service\src\main\java\com\tomirapaccioni\botplatform\notification\infrastructure\security\InternalKeyAuthenticationFilter.java
 C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\notification-service\src\main\java\com\tomirapaccioni\botplatform\notification\NotificationServiceApplication.java

@@ -1,6 +1,7 @@
 com\tomirapaccioni\botplatform\knowledge\application\service\KnowledgeApplicationService.class
 com\tomirapaccioni\botplatform\knowledge\infrastructure\integration\BotCatalogClient$1.class
 com\tomirapaccioni\botplatform\knowledge\infrastructure\security\SecurityUtils.class
+com\tomirapaccioni\botplatform\knowledge\application\dto\KnowledgeChunkSummaryDTO$KnowledgeChunkSummaryDTOBuilder.class
 com\tomirapaccioni\botplatform\knowledge\config\SecurityConfig.class
 com\tomirapaccioni\botplatform\knowledge\KnowledgeServiceApplication.class
 com\tomirapaccioni\botplatform\knowledge\controller\InternalKnowledgeController.class
@@ -9,6 +10,7 @@ com\tomirapaccioni\botplatform\knowledge\controller\KnowledgeController.class
 com\tomirapaccioni\botplatform\knowledge\domain\KnowledgeChunk.class
 com\tomirapaccioni\botplatform\knowledge\application\service\ScoredChunk.class
 com\tomirapaccioni\botplatform\knowledge\infrastructure\security\JwtAuthenticationFilter.class
+com\tomirapaccioni\botplatform\knowledge\application\dto\KnowledgeChunkSummaryDTO.class
 com\tomirapaccioni\botplatform\knowledge\domain\KnowledgeChunk$KnowledgeChunkBuilder.class
 com\tomirapaccioni\botplatform\knowledge\infrastructure\openai\EmbeddingService.class
 com\tomirapaccioni\botplatform\knowledge\application\service\ChunkingService.class

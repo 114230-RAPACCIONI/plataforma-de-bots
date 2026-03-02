@@ -1,10 +1,13 @@
 package com.tomirapaccioni.botplatform.identity.application.service.impl;
 
+import com.tomirapaccioni.botplatform.identity.application.dto.OrganizationMemberDTO;
+import com.tomirapaccioni.botplatform.identity.application.mapper.OrganizationMemberMapper;
 import com.tomirapaccioni.botplatform.identity.application.service.OrganizationService;
 import com.tomirapaccioni.botplatform.identity.application.service.UserService;
 import com.tomirapaccioni.botplatform.identity.domain.Organization;
 import com.tomirapaccioni.botplatform.identity.domain.OrganizationMember;
 import com.tomirapaccioni.botplatform.identity.domain.OrganizationRole;
+import com.tomirapaccioni.botplatform.identity.domain.OrganizationRoleUtils;
 import com.tomirapaccioni.botplatform.identity.domain.User;
 import com.tomirapaccioni.botplatform.identity.infrastructure.persistence.OrganizationMemberRepository;
 import com.tomirapaccioni.botplatform.identity.infrastructure.persistence.OrganizationRepository;
@@ -24,12 +27,13 @@ public class OrganizationServiceImpl implements OrganizationService {
     private final OrganizationRepository organizationRepository;
     private final OrganizationMemberRepository memberRepository;
     private final UserService userService;
+    private final OrganizationMemberMapper memberMapper;
 
     @Override
     @Transactional
     public Organization create(Long ownerUserId, String name, String slug) {
         if (ownerUserId == null || name == null || name.isBlank()) throw new IllegalArgumentException("ownerUserId y name son requeridos");
-        String s = (slug != null && !slug.isBlank()) ? slug.trim().toLowerCase().replaceAll("[^a-z0-9-]", "-") : name.trim().toLowerCase().replaceAll("[^a-z0-9-]", "-");
+        String s = normalizeSlug(slug, name);
         if (s.isEmpty()) s = "org-" + System.currentTimeMillis();
         if (organizationRepository.existsBySlug(s)) throw new IllegalArgumentException("La organización con slug '" + s + "' ya existe");
         Organization org = Organization.builder().name(name.trim()).slug(s).ownerId(ownerUserId).build();
@@ -66,13 +70,21 @@ public class OrganizationServiceImpl implements OrganizationService {
     public boolean hasRoleAtLeast(Long organizationId, Long userId, OrganizationRole minRole) {
         Optional<OrganizationMember> m = getMembership(organizationId, userId);
         if (m.isEmpty()) return false;
-        return roleAtLeast(m.get().getRole(), minRole);
+        return OrganizationRoleUtils.roleAtLeast(m.get().getRole(), minRole);
     }
 
     @Override
     public List<OrganizationMember> getMembers(Long organizationId) {
         if (organizationId == null) return List.of();
         return memberRepository.findByOrganizationIdOrderByRoleAsc(organizationId);
+    }
+
+    @Override
+    public List<OrganizationMemberDTO> getMemberDTOs(Long organizationId) {
+        List<OrganizationMember> members = getMembers(organizationId);
+        return members.stream()
+                .map(m -> memberMapper.toDto(m, userService.findById(m.getUserId())))
+                .toList();
     }
 
     @Override
@@ -87,6 +99,13 @@ public class OrganizationServiceImpl implements OrganizationService {
             throw new IllegalArgumentException("El usuario ya es miembro de la organización");
         OrganizationMember member = OrganizationMember.builder().organizationId(organizationId).userId(targetUserId).role(role).build();
         return memberRepository.save(member);
+    }
+
+    @Override
+    @Transactional
+    public OrganizationMemberDTO addMemberAndReturnDTO(Long organizationId, Long invitedByUserId, String emailOrUserId, OrganizationRole role) {
+        OrganizationMember member = addMember(organizationId, invitedByUserId, emailOrUserId, role);
+        return memberMapper.toDto(member, userService.findById(member.getUserId()));
     }
 
     @Override
@@ -109,8 +128,9 @@ public class OrganizationServiceImpl implements OrganizationService {
         return findById(organizationId);
     }
 
-    private boolean roleAtLeast(OrganizationRole has, OrganizationRole required) {
-        return has.ordinal() <= required.ordinal(); // OWNER=0, VIEWER=3
+    private String normalizeSlug(String slug, String name) {
+        String base = (slug != null && !slug.isBlank()) ? slug.trim() : (name != null ? name.trim() : "");
+        return base.toLowerCase().replaceAll("[^a-z0-9-]", "-");
     }
 
     private Long resolveUserId(String emailOrUserId) {

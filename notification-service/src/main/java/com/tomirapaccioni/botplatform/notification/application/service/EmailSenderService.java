@@ -5,6 +5,7 @@ import com.tomirapaccioni.botplatform.notification.domain.NotificationType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
@@ -41,31 +42,30 @@ public class EmailSenderService {
         return "console".equalsIgnoreCase(emailMode);
     }
 
-    public boolean sendVerification(VerificationRequest req) {
+    private boolean ifEmailDisabledReturnTrue(String to, String type) {
         if (!emailEnabled) {
-            log.info("[EMAIL] Verificación (deshabilitado) -> {}", req.getTo());
+            log.info("[EMAIL] {} (deshabilitado) -> {}", type, to);
             return true;
         }
+        return false;
+    }
+
+    public boolean sendVerification(VerificationRequest req) {
+        if (ifEmailDisabledReturnTrue(req.getTo(), "Verificación")) return true;
         Map<String, Object> ctx = Map.of("name", req.getName(), "verificationUrl", req.getVerificationUrl());
         EmailContent content = emailTemplateService.render(NotificationType.VERIFY_EMAIL, ctx);
         return sendHtml(req.getTo(), content, "Verificación", req.getVerificationUrl());
     }
 
     public boolean sendPasswordReset(PasswordResetRequest req) {
-        if (!emailEnabled) {
-            log.info("[EMAIL] Restablecer contraseña (deshabilitado) -> {}", req.getTo());
-            return true;
-        }
+        if (ifEmailDisabledReturnTrue(req.getTo(), "Restablecer contraseña")) return true;
         Map<String, Object> ctx = Map.of("name", req.getName(), "resetUrl", req.getResetUrl());
         EmailContent content = emailTemplateService.render(NotificationType.RESET_PASSWORD, ctx);
         return sendHtml(req.getTo(), content, "Password reset", req.getResetUrl());
     }
 
     public boolean sendWelcome(WelcomeRequest req) {
-        if (!emailEnabled) {
-            log.info("[EMAIL] Bienvenida (deshabilitado) -> {}", req.getTo());
-            return true;
-        }
+        if (ifEmailDisabledReturnTrue(req.getTo(), "Bienvenida")) return true;
         String dashboardUrl = req.getDashboardUrl() != null ? req.getDashboardUrl() : frontendBaseUrl + "/dashboard";
         Map<String, Object> ctx = Map.of("name", req.getName(), "dashboardUrl", dashboardUrl);
         EmailContent content = emailTemplateService.render(NotificationType.WELCOME, ctx);
@@ -73,20 +73,14 @@ public class EmailSenderService {
     }
 
     public boolean sendSubscriptionActivated(SubscriptionActivatedRequest req) {
-        if (!emailEnabled) {
-            log.info("[EMAIL] Suscripción activada (deshabilitado) -> {}", req.getTo());
-            return true;
-        }
+        if (ifEmailDisabledReturnTrue(req.getTo(), "Suscripción activada")) return true;
         Map<String, Object> ctx = Map.of("name", req.getName(), "plan", req.getPlan() != null ? req.getPlan() : "");
         EmailContent content = emailTemplateService.render(NotificationType.SUBSCRIPTION_ACTIVATED, ctx);
         return sendHtml(req.getTo(), content, "Suscripción activada", null);
     }
 
     public boolean sendPaymentFailed(PaymentFailedRequest req) {
-        if (!emailEnabled) {
-            log.info("[EMAIL] Pago fallido (deshabilitado) -> {}", req.getTo());
-            return true;
-        }
+        if (ifEmailDisabledReturnTrue(req.getTo(), "Pago fallido")) return true;
         String paymentUrl = req.getPaymentUrl() != null ? req.getPaymentUrl() : frontendBaseUrl + "/subscription";
         Map<String, Object> ctx = Map.of("name", req.getName(), "plan", req.getPlan() != null ? req.getPlan() : "", "paymentUrl", paymentUrl);
         EmailContent content = emailTemplateService.render(NotificationType.PAYMENT_FAILED, ctx);
@@ -94,10 +88,7 @@ public class EmailSenderService {
     }
 
     public boolean sendMessageLimit(MessageLimitRequest req) {
-        if (!emailEnabled) {
-            log.info("[EMAIL] Límite mensajes (deshabilitado) -> {}", req.getTo());
-            return true;
-        }
+        if (ifEmailDisabledReturnTrue(req.getTo(), "Límite mensajes")) return true;
         String dashboardUrl = req.getDashboardUrl() != null ? req.getDashboardUrl() : frontendBaseUrl + "/dashboard";
         Map<String, Object> ctx = Map.of(
             "name", req.getName(),
@@ -126,7 +117,7 @@ public class EmailSenderService {
             mailSender.send(message);
             log.info("Email enviado: {} -> {}", logType, to);
             return true;
-        } catch (MessagingException e) {
+        } catch (MessagingException | MailException e) {
             log.error("Error enviando email {} a {}: {}", logType, to, e.getMessage(), e);
             return false;
         }

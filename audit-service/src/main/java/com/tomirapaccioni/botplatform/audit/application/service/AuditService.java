@@ -48,12 +48,7 @@ public class AuditService {
     public Page<AuditEventResponseDTO> findByUserId(Long userId, Instant fromDate, Instant toDate, int page, int size) {
         int safeSize = Math.min(Math.max(1, size), 200);
         Pageable pageable = PageRequest.of(Math.max(0, page), safeSize);
-        Page<AuditEvent> events;
-        if (fromDate != null && toDate != null) {
-            events = repository.findByUserIdAndCreatedAtBetweenOrderByCreatedAtDesc(userId, fromDate, toDate, pageable);
-        } else {
-            events = repository.findByUserIdOrderByCreatedAtDesc(userId, pageable);
-        }
+        Page<AuditEvent> events = findEventsByUserIdAndDateRange(userId, fromDate, toDate, pageable);
         return events.map(AuditEventResponseDTO::from);
     }
 
@@ -61,15 +56,16 @@ public class AuditService {
      * Lista eventos para exportación (CSV/PDF/Excel). Mismo filtro por usuario y fechas, limitado a MAX_EXPORT_ROWS.
      */
     public List<AuditEventResponseDTO> findForExport(Long userId, Instant fromDate, Instant toDate) {
-        int limit = MAX_EXPORT_ROWS;
-        Pageable pageable = PageRequest.of(0, limit);
-        Page<AuditEvent> events;
-        if (fromDate != null && toDate != null) {
-            events = repository.findByUserIdAndCreatedAtBetweenOrderByCreatedAtDesc(userId, fromDate, toDate, pageable);
-        } else {
-            events = repository.findByUserIdOrderByCreatedAtDesc(userId, pageable);
-        }
+        Pageable pageable = PageRequest.of(0, MAX_EXPORT_ROWS);
+        Page<AuditEvent> events = findEventsByUserIdAndDateRange(userId, fromDate, toDate, pageable);
         return events.getContent().stream().map(AuditEventResponseDTO::from).collect(Collectors.toList());
+    }
+
+    private Page<AuditEvent> findEventsByUserIdAndDateRange(Long userId, Instant fromDate, Instant toDate, Pageable pageable) {
+        if (fromDate != null && toDate != null) {
+            return repository.findByUserIdAndCreatedAtBetweenOrderByCreatedAtDesc(userId, fromDate, toDate, pageable);
+        }
+        return repository.findByUserIdOrderByCreatedAtDesc(userId, pageable);
     }
 
     /**

@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BotVersion.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">bot-catalog-service</a> &gt; <a href="index.source.html" class="el_package">com.tomirapaccioni.botplatform.botcatalog.domain</a> &gt; <span class="el_source">BotVersion.java</span></div><h1>BotVersion.java</h1><pre class="source lang-java linenums">package com.tomirapaccioni.botplatform.botcatalog.domain;
+
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.time.LocalDateTime;
+
+/**
+ * Versión publicada del bot. El runtime usa la versión publicada (Bot.publishedVersionId).
+ * Config se guarda como snapshot en columnas para evitar dependencias con Bot.
+ */
+@Entity
+@Table(name = &quot;bot_versions&quot;, indexes = {
+    @Index(name = &quot;idx_bot_version_bot_id&quot;, columnList = &quot;bot_id&quot;),
+    @Index(name = &quot;idx_bot_version_bot_status&quot;, columnList = &quot;bot_id, status&quot;)
+})
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class BotVersion {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = &quot;bot_id&quot;, nullable = false, length = 100)
+    private String botId;
+
+    @Column(name = &quot;version_number&quot;, nullable = false)
+    private Integer versionNumber;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = &quot;status&quot;, nullable = false, length = 20)
+    private BotVersionStatus status;
+
+    @Column(name = &quot;version_system_prompt&quot;, length = 2000)
+    private String systemPrompt;
+
+    @Column(name = &quot;version_temperature&quot;)
+    private Double temperature;
+
+    @Column(name = &quot;version_max_tokens&quot;)
+    private Integer maxTokens;
+
+    @Column(name = &quot;version_model&quot;, length = 100)
+    private String model;
+
+    @Column(name = &quot;version_maintain_context&quot;)
+    private Boolean maintainContext;
+
+    @Column(name = &quot;version_max_context_messages&quot;)
+    private Integer maxContextMessages;
+
+    @Column(name = &quot;version_rag_enabled&quot;)
+    private Boolean ragEnabled;
+
+    @Column(name = &quot;version_rag_top_k&quot;)
+    private Integer ragTopK;
+
+    @Column(name = &quot;created_at&quot;, nullable = false, updatable = false)
+    private LocalDateTime createdAt;
+
+    @PrePersist
+    protected void onCreate() {
+<span class="nc bnc" id="L66" title="All 2 branches missed.">        if (createdAt == null) createdAt = LocalDateTime.now();</span>
+<span class="nc" id="L67">    }</span>
+
+    /** Convierte a BotConfig para el runtime. */
+    public BotConfig toBotConfig() {
+<span class="fc" id="L71">        return BotConfig.builder()</span>
+<span class="fc" id="L72">                .systemPrompt(systemPrompt)</span>
+<span class="fc" id="L73">                .temperature(temperature)</span>
+<span class="fc" id="L74">                .maxTokens(maxTokens)</span>
+<span class="fc" id="L75">                .model(model)</span>
+<span class="pc bpc" id="L76" title="1 of 2 branches missed.">                .maintainContext(maintainContext != null ? maintainContext : true)</span>
+<span class="fc" id="L77">                .maxContextMessages(maxContextMessages)</span>
+<span class="pc bpc" id="L78" title="1 of 2 branches missed.">                .ragEnabled(ragEnabled != null ? ragEnabled : false)</span>
+<span class="pc bpc" id="L79" title="1 of 2 branches missed.">                .ragTopK(ragTopK != null ? ragTopK : 5)</span>
+<span class="fc" id="L80">                .build();</span>
+    }
+
+    /** Crea BotVersion desde BotConfig. */
+    public static BotVersion fromConfig(String botId, int versionNumber, BotVersionStatus status, BotConfig config) {
+<span class="pc bpc" id="L85" title="1 of 2 branches missed.">        if (config == null) config = BotConfig.builder().build();</span>
+<span class="fc" id="L86">        return BotVersion.builder()</span>
+<span class="fc" id="L87">                .botId(botId)</span>
+<span class="fc" id="L88">                .versionNumber(versionNumber)</span>
+<span class="fc" id="L89">                .status(status)</span>
+<span class="fc" id="L90">                .systemPrompt(config.getSystemPrompt())</span>
+<span class="fc" id="L91">                .temperature(config.getTemperature())</span>
+<span class="fc" id="L92">                .maxTokens(config.getMaxTokens())</span>
+<span class="fc" id="L93">                .model(config.getModel())</span>
+<span class="fc" id="L94">                .maintainContext(config.getMaintainContext())</span>
+<span class="fc" id="L95">                .maxContextMessages(config.getMaxContextMessages())</span>
+<span class="fc" id="L96">                .ragEnabled(config.getRagEnabled())</span>
+<span class="fc" id="L97">                .ragTopK(config.getRagTopK())</span>
+<span class="fc" id="L98">                .build();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>
