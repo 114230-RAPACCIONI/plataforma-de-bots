@@ -1,6 +1,0 @@
-C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\api-gateway\src\main\java\com\tomirapaccioni\botplatform\gateway\ApiGatewayApplication.java
-C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\api-gateway\src\main\java\com\tomirapaccioni\botplatform\gateway\config\RateLimitRedisConfig.java
-C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\api-gateway\src\main\java\com\tomirapaccioni\botplatform\gateway\config\WebClientConfig.java
-C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\api-gateway\src\main\java\com\tomirapaccioni\botplatform\gateway\filter\AuthResolutionGlobalFilter.java
-C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\api-gateway\src\main\java\com\tomirapaccioni\botplatform\gateway\filter\RateLimitingGlobalFilter.java
-C:\Users\trapaccioni\Desktop\bots\plataforma-de-bots\api-gateway\src\main\java\com\tomirapaccioni\botplatform\gateway\ratelimit\RedisRateLimitService.java

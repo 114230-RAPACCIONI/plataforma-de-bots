@@ -1,4 +1,0 @@
--------------------------------------------------------------------------------
-Test set: com.tomirapaccioni.botplatform.notification.controller.NotificationControllerTest
--------------------------------------------------------------------------------
-Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.702 s -- in com.tomirapaccioni.botplatform.notification.controller.NotificationControllerTest

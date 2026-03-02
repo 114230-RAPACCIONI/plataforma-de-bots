@@ -9,6 +9,31 @@
 # Logs del script de arranque
 logs/
 
-# IDE (por si se agregan más)
+# Maven - directorio de compilación
+target/
+**/target/
+
+# IDE - IntelliJ IDEA
 .idea/
 *.iml
+*.ipr
+*.iws
+out/
+
+# Eclipse
+.project
+.classpath
+.settings/
+bin/
+
+# VS Code (excluir configuraciones compartidas si lo prefieres)
+.vscode/
+
+# Archivos compilados Java
+*.class
+*.jar
+
+# Archivos de sistema
+.DS_Store
+Thumbs.db
+*.log

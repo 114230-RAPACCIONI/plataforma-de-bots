@@ -1,4 +1,0 @@
--------------------------------------------------------------------------------
-Test set: com.tomirapaccioni.botplatform.notification.application.service.EmailTemplateServiceTest
--------------------------------------------------------------------------------
-Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 13.20 s -- in com.tomirapaccioni.botplatform.notification.application.service.EmailTemplateServiceTest

@@ -1,4 +1,0 @@
--------------------------------------------------------------------------------
-Test set: com.tomirapaccioni.botplatform.subscription.controller.SubscriptionControllerIntegrationTest
--------------------------------------------------------------------------------
-Tests run: 35, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.143 s -- in com.tomirapaccioni.botplatform.subscription.controller.SubscriptionControllerIntegrationTest

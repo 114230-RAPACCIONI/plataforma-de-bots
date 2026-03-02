@@ -1,4 +1,0 @@
--------------------------------------------------------------------------------
-Test set: com.tomirapaccioni.botplatform.webhook.config.security.JwtAuthenticationFilterTest
--------------------------------------------------------------------------------
-Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.111 s -- in com.tomirapaccioni.botplatform.webhook.config.security.JwtAuthenticationFilterTest
