@@ -1,6 +1,6 @@
 package com.tomirapaccioni.botplatform.subscription.controller.support;
 
-import com.tomirapaccioni.botplatform.subscription.domain.SubscriptionPlan;
+import com.tomirapaccioni.botplatform.contracts.SubscriptionPlan;
 
 import java.util.Map;
 

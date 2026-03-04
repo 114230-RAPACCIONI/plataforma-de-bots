@@ -692,6 +692,7 @@ Basado en el código y en `cosas para hacer.md`:
 
 - **Gateway:** `api-gateway/README.md`, `application.properties` (rutas, rate limit, internal-key).
 - **Cada microservicio:** carpeta del servicio con su `README.md` y `application.properties`.
-- **Variables y checklist:** `env.example`, `.env.docker.example`, sección Producción del README.
+- **Variables y checklist:** `env.example`, `.env.docker.example`, **`docs/PREPRODUCCION.md`** (checklist preproducción), sección Producción del README.
 - **Estado y próximos pasos:** `cosas para hacer.md`.
+- **Tests y cobertura:** `docs/TESTING.md` — comandos `mvn verify`, JaCoCo, umbrales y CI.
 - **Documentación API (Swagger):** identity (8081), subscription (8084), payment (8083), etc.; en desarrollo acceder por puerto directo o vía gateway según configuración.

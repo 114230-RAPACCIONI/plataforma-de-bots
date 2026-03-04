@@ -1,6 +1,6 @@
 package com.tomirapaccioni.botplatform.payment.infrastructure.mercadopago;
 
-import com.tomirapaccioni.botplatform.payment.domain.SubscriptionPlan;
+import com.tomirapaccioni.botplatform.contracts.SubscriptionPlan;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;

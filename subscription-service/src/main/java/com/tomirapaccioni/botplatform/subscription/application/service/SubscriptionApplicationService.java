@@ -1,8 +1,11 @@
 package com.tomirapaccioni.botplatform.subscription.application.service;
 
 import com.tomirapaccioni.botplatform.subscription.application.dto.UsageSummary;
+import com.tomirapaccioni.botplatform.subscription.application.port.PlatformEventPublisher;
 import com.tomirapaccioni.botplatform.subscription.domain.Subscription;
-import com.tomirapaccioni.botplatform.subscription.domain.SubscriptionPlan;
+import com.tomirapaccioni.botplatform.contracts.SubscriptionPlan;
+import com.tomirapaccioni.botplatform.events.EventPayloadKeys;
+import com.tomirapaccioni.botplatform.events.EventType;
 import com.tomirapaccioni.botplatform.subscription.domain.SubscriptionStatus;
 import com.tomirapaccioni.botplatform.subscription.domain.Usage;
 import com.tomirapaccioni.botplatform.subscription.domain.UsageIdempotencyRecord;
@@ -41,6 +44,7 @@ public class SubscriptionApplicationService {
     private final NotificationClient notificationClient;
     private final AuditClient auditClient;
     private final WebhookClient webhookClient;
+    private final PlatformEventPublisher platformEventPublisher;
 
     @Transactional
     public Subscription createInitialSubscription(Long userId) {
@@ -104,6 +108,10 @@ public class SubscriptionApplicationService {
         Subscription saved = subscriptionRepository.save(sub);
         auditClient.record(userId, "change_plan", "subscription", null, planFrom + "->" + newPlan.name());
         webhookClient.dispatch(userId, "plan_upgraded", Map.of("plan", newPlan.name(), "previousPlan", planFrom));
+        platformEventPublisher.publish(EventType.SUBSCRIPTION_UPDATED, userId, Map.of(
+                EventPayloadKeys.PLAN, newPlan.name(),
+                EventPayloadKeys.STATUS, sub.getStatus().name(),
+                EventPayloadKeys.PREVIOUS_PLAN, planFrom));
         return saved;
     }
 
@@ -112,7 +120,12 @@ public class SubscriptionApplicationService {
         Subscription sub = subscriptionRepository.findByUserId(userId)
                 .orElseThrow(() -> new IllegalArgumentException("El usuario no tiene una suscripción activa"));
         sub.setStatus(SubscriptionStatus.CANCELLED);
-        return subscriptionRepository.save(sub);
+        Subscription saved = subscriptionRepository.save(sub);
+        platformEventPublisher.publish(EventType.SUBSCRIPTION_UPDATED, userId, Map.of(
+                EventPayloadKeys.PLAN, saved.getPlan().name(),
+                EventPayloadKeys.STATUS, SubscriptionStatus.CANCELLED.name(),
+                EventPayloadKeys.PREVIOUS_PLAN, saved.getPlan().name()));
+        return saved;
     }
 
     public int getBotLimit(SubscriptionPlan plan) {
@@ -255,10 +268,11 @@ public class SubscriptionApplicationService {
         if (subOpt.isPresent()) {
             int limit = getMessageLimit(subOpt.get().getPlan());
             if (limit != -1 && usage.getMessageCount() >= limit) {
-                webhookClient.dispatch(userId, "limit_reached", Map.of(
-                        "messageCount", usage.getMessageCount(),
-                        "limit", limit
-                ));
+                Map<String, Object> limitPayload = Map.of(
+                        EventPayloadKeys.MESSAGE_COUNT, usage.getMessageCount(),
+                        EventPayloadKeys.MESSAGE_LIMIT, limit);
+                webhookClient.dispatch(userId, "limit_reached", limitPayload);
+                platformEventPublisher.publish(EventType.LIMIT_REACHED, userId, limitPayload);
             }
         }
         return usage;
@@ -300,6 +314,9 @@ public class SubscriptionApplicationService {
             notificationClient.sendSubscriptionActivated(user.email, user.name, plan.name());
         }
         webhookClient.dispatch(userId, "plan_upgraded", Map.of("plan", plan.name(), "source", "payment"));
+        platformEventPublisher.publish(EventType.SUBSCRIPTION_UPDATED, userId, Map.of(
+                EventPayloadKeys.PLAN, plan.name(),
+                EventPayloadKeys.STATUS, SubscriptionStatus.ACTIVE.name()));
         return sub;
     }
 

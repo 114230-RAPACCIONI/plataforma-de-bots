@@ -10,6 +10,8 @@ WORKDIR /app
 
 ARG SERVICE_NAME
 COPY pom.xml .
+COPY platform-api-contracts ./platform-api-contracts
+COPY platform-events ./platform-events
 COPY logging-config ./logging-config
 COPY api-gateway ./api-gateway
 COPY analytics-service ./analytics-service

@@ -1,7 +1,7 @@
 package com.tomirapaccioni.botplatform.payment.infrastructure.subscription;
 
 import com.tomirapaccioni.botplatform.payment.PaymentServiceApplication;
-import com.tomirapaccioni.botplatform.payment.domain.SubscriptionPlan;
+import com.tomirapaccioni.botplatform.contracts.SubscriptionPlan;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

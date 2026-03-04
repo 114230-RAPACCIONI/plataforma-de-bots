@@ -1,8 +1,8 @@
 package com.tomirapaccioni.botplatform.runtime.controller;
 
 import com.tomirapaccioni.botplatform.runtime.application.dto.ConversationSummaryDTO;
+import com.tomirapaccioni.botplatform.runtime.application.port.SecurityContextProvider;
 import com.tomirapaccioni.botplatform.runtime.application.service.MessageService;
-import com.tomirapaccioni.botplatform.runtime.infrastructure.security.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -27,11 +27,12 @@ import java.util.Map;
 public class InternalController {
 
     private final MessageService messageService;
+    private final SecurityContextProvider securityContextProvider;
 
     @GetMapping("/conversations")
     @Operation(summary = "Resúmenes de conversaciones del usuario")
     public ResponseEntity<?> getConversations() {
-        Long userId = SecurityUtils.getCurrentUserId();
+        Long userId = securityContextProvider.getCurrentUserId();
         if (userId == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "UNAUTHORIZED", "message", "X-User-Id required"));
         }

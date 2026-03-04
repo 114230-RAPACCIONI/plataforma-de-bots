@@ -16,20 +16,29 @@ import java.util.Collections;
 
 /**
  * Valida X-Internal-Key para llamadas desde otros microservicios.
- * En producción (app.notification.internal-key configurada) rechaza si la key no coincide.
+ * En producción: key obligatoria (si no está configurada o no coincide → 401).
+ * En dev: si no está configurada, acepta cualquier llamada.
  */
 public class InternalKeyAuthenticationFilter extends OncePerRequestFilter {
 
     private final String expectedKey;
+    private final boolean requireKeyInProd;
 
-    public InternalKeyAuthenticationFilter(String expectedKey) {
+    public InternalKeyAuthenticationFilter(String expectedKey, boolean requireKeyInProd) {
         this.expectedKey = expectedKey != null ? expectedKey : "";
+        this.requireKeyInProd = requireKeyInProd;
     }
 
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response,
                                     @NonNull FilterChain filterChain) throws ServletException, IOException {
         if (SecurityContextHolder.getContext().getAuthentication() == null) {
+            if (requireKeyInProd && !StringUtils.hasText(expectedKey)) {
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                response.setContentType("application/json");
+                response.getWriter().write("{\"error\":\"UNAUTHORIZED\",\"message\":\"Missing or invalid X-Internal-Key\"}");
+                return;
+            }
             String key = request.getHeader("X-Internal-Key");
             if (StringUtils.hasText(expectedKey)) {
                 if (key != null && key.equals(expectedKey)) {

@@ -3,7 +3,7 @@ package com.tomirapaccioni.botplatform.payment.infrastructure.mercadopago;
 import com.tomirapaccioni.botplatform.payment.PaymentServiceApplication;
 import com.tomirapaccioni.botplatform.payment.application.dto.TransactionDTO;
 import com.tomirapaccioni.botplatform.payment.config.MercadoPagoProperties;
-import com.tomirapaccioni.botplatform.payment.domain.SubscriptionPlan;
+import com.tomirapaccioni.botplatform.contracts.SubscriptionPlan;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

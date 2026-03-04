@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -15,17 +16,20 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void handleUnauthorized_returns401() {
-        ResponseEntity<Map<String, Object>> response = handler.handleUnauthorized(new UnauthorizedException("Invalid token"));
+        ResponseEntity<Map<String, Object>> response = handler.handleUnauthorized(
+                new UnauthorizedException("Invalid token"), null);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(response.getBody()).containsEntry("error", "UNAUTHORIZED");
+        assertThat(response.getBody()).containsEntry("code", "UNAUTHORIZED");
         assertThat(response.getBody()).containsKey("message");
         assertThat(response.getBody()).containsKey("timestamp");
     }
 
     @Test
     void handleBadRequest_returns400() {
-        ResponseEntity<Map<String, Object>> response = handler.handleBadRequest(new IllegalArgumentException("Invalid input"));
+        ResponseEntity<Map<String, Object>> response = handler.handleBadRequest(
+                new IllegalArgumentException("Invalid input"), null);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody()).containsEntry("error", "BAD_REQUEST");
@@ -33,7 +37,8 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void handleConflict_returns409() {
-        ResponseEntity<Map<String, Object>> response = handler.handleConflict(new IllegalStateException("Conflict"));
+        ResponseEntity<Map<String, Object>> response = handler.handleConflict(
+                new IllegalStateException("Conflict"), null);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(response.getBody()).containsEntry("error", "CONFLICT");
@@ -41,7 +46,8 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void handleForbidden_returns403() {
-        ResponseEntity<Map<String, Object>> response = handler.handleForbidden(new SecurityException("Forbidden"));
+        ResponseEntity<Map<String, Object>> response = handler.handleForbidden(
+                new SecurityException("Forbidden"), null);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(response.getBody()).containsEntry("error", "FORBIDDEN");
@@ -49,7 +55,8 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void handleGeneric_returns500() {
-        ResponseEntity<Map<String, Object>> response = handler.handleGeneric(new RuntimeException("Unexpected"));
+        ResponseEntity<Map<String, Object>> response = handler.handleGeneric(
+                new RuntimeException("Unexpected"), null);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
         assertThat(response.getBody()).containsEntry("error", "INTERNAL_ERROR");

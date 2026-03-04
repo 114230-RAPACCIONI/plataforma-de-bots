@@ -6,7 +6,7 @@ import com.tomirapaccioni.botplatform.subscription.application.service.Subscript
 import com.tomirapaccioni.botplatform.subscription.controller.support.RecordMessageRequestResolver;
 import com.tomirapaccioni.botplatform.subscription.domain.Invoice;
 import com.tomirapaccioni.botplatform.subscription.domain.Subscription;
-import com.tomirapaccioni.botplatform.subscription.domain.SubscriptionPlan;
+import com.tomirapaccioni.botplatform.contracts.SubscriptionPlan;
 import com.tomirapaccioni.botplatform.subscription.domain.Usage;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.security.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;

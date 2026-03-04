@@ -32,7 +32,7 @@ class InternalKeyAuthenticationFilterTest {
     @BeforeEach
     void setUp() {
         SecurityContextHolder.clearContext();
-        filter = new InternalKeyAuthenticationFilter(VALID_KEY);
+        filter = new InternalKeyAuthenticationFilter(VALID_KEY, false);
         request = new MockHttpServletRequest();
         response = new MockHttpServletResponse();
         filterChain = mock(FilterChain.class);
@@ -85,7 +85,7 @@ class InternalKeyAuthenticationFilterTest {
     @Test
     @DisplayName("doFilterInternal - expectedKey vacío acepta cualquier request")
     void doFilterInternal_emptyKey_acceptsAnyRequest() throws ServletException, IOException {
-        filter = new InternalKeyAuthenticationFilter("");
+        filter = new InternalKeyAuthenticationFilter("", false);
         request.setRequestURI("/api/notifications/verification");
         request.addHeader("X-Internal-Key", "any-key");
 
@@ -98,7 +98,7 @@ class InternalKeyAuthenticationFilterTest {
     @Test
     @DisplayName("doFilterInternal - expectedKey null trata como vacío")
     void doFilterInternal_nullKey_acceptsAnyRequest() throws ServletException, IOException {
-        filter = new InternalKeyAuthenticationFilter(null);
+        filter = new InternalKeyAuthenticationFilter(null, false);
         request.setRequestURI("/api/notifications/verification");
 
         filter.doFilterInternal(request, response, filterChain);

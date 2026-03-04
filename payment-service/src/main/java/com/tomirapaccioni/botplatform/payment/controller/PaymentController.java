@@ -4,7 +4,7 @@ import com.tomirapaccioni.botplatform.payment.application.dto.CreatePreferenceRe
 import com.tomirapaccioni.botplatform.payment.application.dto.TransactionDTO;
 import com.tomirapaccioni.botplatform.payment.application.port.CurrentUserProvider;
 import com.tomirapaccioni.botplatform.payment.application.service.PaymentApplicationService;
-import com.tomirapaccioni.botplatform.payment.domain.SubscriptionPlan;
+import com.tomirapaccioni.botplatform.contracts.SubscriptionPlan;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;

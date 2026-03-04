@@ -1,22 +1,20 @@
 package com.tomirapaccioni.botplatform.gateway.filter;
 
 import com.tomirapaccioni.botplatform.gateway.ratelimit.RedisRateLimitService;
+import com.tomirapaccioni.botplatform.gateway.util.GatewayResponseUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
-import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Deque;
 import java.util.concurrent.ConcurrentHashMap;
@@ -80,17 +78,17 @@ public class RateLimitingGlobalFilter implements GlobalFilter, Ordered {
                     .flatMap(allowed -> {
                         if (allowed) return chain.filter(exchange);
                         log.warn("Rate limit exceeded: {} key={}", label, maskKey(key));
-                        return respondTooManyRequests(exchange, message429);
+                        return GatewayResponseUtils.writeJsonError(exchange, HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_REQUESTS", message429);
                     });
         }
         if (!allowRequestInMemory(key, buckets, limit)) {
             log.warn("Rate limit exceeded: {} key={}", label, maskKey(key));
-            return respondTooManyRequests(exchange, message429);
+            return GatewayResponseUtils.writeJsonError(exchange, HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_REQUESTS", message429);
         }
         return chain.filter(exchange);
     }
 
-    private String resolveKey(ServerHttpRequest request, String path) {
+    String resolveKey(ServerHttpRequest request, String path) {
         if (PATH_BOT_MESSAGE.equals(path)) {
             String apiKey = request.getHeaders().getFirst("X-API-Key");
             if (StringUtils.hasText(apiKey)) {
@@ -107,7 +105,7 @@ public class RateLimitingGlobalFilter implements GlobalFilter, Ordered {
         return "ip:unknown";
     }
 
-    private boolean allowRequestInMemory(String key, ConcurrentHashMap<String, Deque<Instant>> buckets, int limit) {
+    boolean allowRequestInMemory(String key, ConcurrentHashMap<String, Deque<Instant>> buckets, int limit) {
         Deque<Instant> deque = buckets.computeIfAbsent(key, k -> new ConcurrentLinkedDeque<>());
         synchronized (deque) {
             Instant cutoff = Instant.now().minusSeconds(WINDOW_SECONDS);
@@ -122,22 +120,9 @@ public class RateLimitingGlobalFilter implements GlobalFilter, Ordered {
         }
     }
 
-    private static String maskKey(String key) {
+    static String maskKey(String key) {
         if (key == null || key.length() < 8) return "***";
         return key.substring(0, 6) + "***";
-    }
-
-    private Mono<Void> respondTooManyRequests(ServerWebExchange exchange, String message) {
-        exchange.getResponse().setStatusCode(HttpStatus.TOO_MANY_REQUESTS);
-        exchange.getResponse().getHeaders().setContentType(MediaType.APPLICATION_JSON);
-        String body = "{\"error\":\"TOO_MANY_REQUESTS\",\"message\":\"" + escapeJson(message) + "\"}";
-        DataBuffer buffer = exchange.getResponse().bufferFactory().wrap(body.getBytes(StandardCharsets.UTF_8));
-        return exchange.getResponse().writeWith(Mono.just(buffer));
-    }
-
-    private static String escapeJson(String s) {
-        if (s == null) return "";
-        return s.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
     @Override

@@ -2,13 +2,15 @@ package com.tomirapaccioni.botplatform.subscription.application.service;
 
 import com.tomirapaccioni.botplatform.subscription.application.dto.UsageSummary;
 import com.tomirapaccioni.botplatform.subscription.domain.Subscription;
-import com.tomirapaccioni.botplatform.subscription.domain.SubscriptionPlan;
+import com.tomirapaccioni.botplatform.contracts.SubscriptionPlan;
 import com.tomirapaccioni.botplatform.subscription.domain.SubscriptionStatus;
 import com.tomirapaccioni.botplatform.subscription.domain.Usage;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.AuditClient;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.BotCatalogClient;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.IdentityClient;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.NotificationClient;
+import com.tomirapaccioni.botplatform.events.EventType;
+import com.tomirapaccioni.botplatform.subscription.application.port.PlatformEventPublisher;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.WebhookClient;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.persistence.SubscriptionRepository;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.persistence.UsageIdempotencyRepository;
@@ -62,6 +64,9 @@ class SubscriptionApplicationServiceUnitTest {
 
     @Mock
     private WebhookClient webhookClient;
+
+    @Mock
+    private PlatformEventPublisher platformEventPublisher;
 
     @InjectMocks
     private SubscriptionApplicationService service;
@@ -310,6 +315,7 @@ class SubscriptionApplicationServiceUnitTest {
         verify(subscriptionRepository).save(sub);
         verify(auditClient).record(eq(USER_ID), eq("change_plan"), eq("subscription"), eq(null), any(String.class));
         verify(webhookClient).dispatch(eq(USER_ID), eq("plan_upgraded"), any(Map.class));
+        verify(platformEventPublisher).publish(eq(EventType.SUBSCRIPTION_UPDATED), eq(USER_ID), argThat(m -> "PROFESSIONAL".equals(m.get("plan")) && m.containsKey("status")));
     }
 
     @Test
@@ -347,6 +353,7 @@ class SubscriptionApplicationServiceUnitTest {
         // Then
         assertThat(result.getStatus()).isEqualTo(SubscriptionStatus.CANCELLED);
         verify(subscriptionRepository).save(sub);
+        verify(platformEventPublisher).publish(eq(EventType.SUBSCRIPTION_UPDATED), eq(USER_ID), argThat(m -> m.containsKey("plan") && "CANCELLED".equals(m.get("status"))));
     }
 
     // ---------- getBotCountForUser ----------
@@ -538,6 +545,7 @@ class SubscriptionApplicationServiceUnitTest {
         verify(invoiceService).ensureInvoiceForPayment(USER_ID, SubscriptionPlan.STARTER);
         verify(notificationClient).sendSubscriptionActivated("u@test.com", "User", "STARTER");
         verify(webhookClient).dispatch(eq(USER_ID), eq("plan_upgraded"), any(Map.class));
+        verify(platformEventPublisher).publish(eq(EventType.SUBSCRIPTION_UPDATED), eq(USER_ID), argThat(m -> "STARTER".equals(m.get("plan")) && "ACTIVE".equals(m.get("status"))));
     }
 
     @Test

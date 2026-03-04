@@ -1,7 +1,7 @@
 package com.tomirapaccioni.botplatform.subscription.infrastructure.persistence;
 
 import com.tomirapaccioni.botplatform.subscription.domain.Subscription;
-import com.tomirapaccioni.botplatform.subscription.domain.SubscriptionPlan;
+import com.tomirapaccioni.botplatform.contracts.SubscriptionPlan;
 import com.tomirapaccioni.botplatform.subscription.domain.SubscriptionStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 

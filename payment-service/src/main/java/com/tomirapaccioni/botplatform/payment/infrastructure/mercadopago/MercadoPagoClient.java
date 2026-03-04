@@ -3,7 +3,7 @@ package com.tomirapaccioni.botplatform.payment.infrastructure.mercadopago;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tomirapaccioni.botplatform.payment.application.dto.TransactionDTO;
 import com.tomirapaccioni.botplatform.payment.config.MercadoPagoProperties;
-import com.tomirapaccioni.botplatform.payment.domain.SubscriptionPlan;
+import com.tomirapaccioni.botplatform.contracts.SubscriptionPlan;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpEntity;

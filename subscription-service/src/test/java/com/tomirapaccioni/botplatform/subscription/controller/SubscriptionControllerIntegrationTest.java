@@ -5,7 +5,7 @@ import com.tomirapaccioni.botplatform.subscription.SubscriptionServiceApplicatio
 import com.tomirapaccioni.botplatform.subscription.domain.Invoice;
 import com.tomirapaccioni.botplatform.subscription.domain.InvoiceStatus;
 import com.tomirapaccioni.botplatform.subscription.domain.Subscription;
-import com.tomirapaccioni.botplatform.subscription.domain.SubscriptionPlan;
+import com.tomirapaccioni.botplatform.contracts.SubscriptionPlan;
 import com.tomirapaccioni.botplatform.subscription.domain.SubscriptionStatus;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.persistence.InvoiceRepository;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.persistence.SubscriptionRepository;
@@ -136,6 +136,41 @@ class SubscriptionControllerIntegrationTest {
         Subscription updated = subscriptionRepository.findByUserId(USER_ID).orElseThrow();
         assert updated.getPlan() == SubscriptionPlan.STARTER;
         assert updated.getStatus() == SubscriptionStatus.ACTIVE;
+    }
+
+    @Test
+    void internalOnPaymentApproved_sameExternalPaymentIdTwice_idempotentAndStaysActive() throws Exception {
+        Subscription existing = Subscription.builder()
+                .userId(USER_ID)
+                .plan(SubscriptionPlan.FREE)
+                .status(SubscriptionStatus.TRIAL)
+                .startDate(LocalDateTime.now())
+                .endDate(LocalDateTime.now().plusDays(14))
+                .build();
+        subscriptionRepository.save(existing);
+
+        String key = internalKey != null && !internalKey.isBlank() ? internalKey : "test-internal-key";
+        String body = objectMapper.writeValueAsString(Map.of(
+                "userId", USER_ID,
+                "plan", "STARTER",
+                "externalPaymentId", "mp-idem-456"));
+
+        mockMvc.perform(post("/api/internal/on-payment-approved")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Internal-Key", key)
+                        .content(body))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/internal/on-payment-approved")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Internal-Key", key)
+                        .content(body))
+                .andExpect(status().isOk());
+
+        Subscription updated = subscriptionRepository.findByUserId(USER_ID).orElseThrow();
+        assert updated.getPlan() == SubscriptionPlan.STARTER;
+        assert updated.getStatus() == SubscriptionStatus.ACTIVE;
+        assert "mp-idem-456".equals(updated.getExternalSubscriptionId());
     }
 
     // ---------- Controller: endpoints que requieren auth (X-Internal-Key + X-User-Id) ----------
@@ -468,7 +503,8 @@ class SubscriptionControllerIntegrationTest {
                         .header("X-Internal-Key", "wrong-key")
                         .content(objectMapper.writeValueAsString(Map.of("userId", USER_ID))))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.error").value("UNAUTHORIZED"));
+                .andExpect(jsonPath("$.error").value("UNAUTHORIZED"))
+                .andExpect(jsonPath("$.message").value("Missing or invalid X-Internal-Key"));
     }
 
     @Test
@@ -490,7 +526,8 @@ class SubscriptionControllerIntegrationTest {
                         .header("X-Internal-Key", "wrong-key")
                         .content(objectMapper.writeValueAsString(Map.of("userId", USER_ID))))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.error").value("UNAUTHORIZED"));
+                .andExpect(jsonPath("$.error").value("UNAUTHORIZED"))
+                .andExpect(jsonPath("$.message").value("Missing or invalid X-Internal-Key"));
     }
 
     // ---------- Internal: on-payment-approved missing body ----------

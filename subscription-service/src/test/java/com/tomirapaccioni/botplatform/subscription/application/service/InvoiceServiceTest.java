@@ -3,7 +3,7 @@ package com.tomirapaccioni.botplatform.subscription.application.service;
 import com.tomirapaccioni.botplatform.subscription.application.port.InvoicePdfPort;
 import com.tomirapaccioni.botplatform.subscription.domain.Invoice;
 import com.tomirapaccioni.botplatform.subscription.domain.InvoiceStatus;
-import com.tomirapaccioni.botplatform.subscription.domain.SubscriptionPlan;
+import com.tomirapaccioni.botplatform.contracts.SubscriptionPlan;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.persistence.InvoiceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

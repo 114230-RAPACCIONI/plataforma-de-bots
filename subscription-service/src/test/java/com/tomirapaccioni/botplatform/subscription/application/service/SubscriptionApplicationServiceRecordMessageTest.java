@@ -2,7 +2,7 @@ package com.tomirapaccioni.botplatform.subscription.application.service;
 
 import com.tomirapaccioni.botplatform.subscription.SubscriptionServiceApplication;
 import com.tomirapaccioni.botplatform.subscription.domain.Subscription;
-import com.tomirapaccioni.botplatform.subscription.domain.SubscriptionPlan;
+import com.tomirapaccioni.botplatform.contracts.SubscriptionPlan;
 import com.tomirapaccioni.botplatform.subscription.domain.SubscriptionStatus;
 import com.tomirapaccioni.botplatform.subscription.domain.Usage;
 import com.tomirapaccioni.botplatform.subscription.infrastructure.integration.AuditClient;

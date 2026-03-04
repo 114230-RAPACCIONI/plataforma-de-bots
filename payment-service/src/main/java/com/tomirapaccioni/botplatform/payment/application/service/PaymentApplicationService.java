@@ -2,13 +2,16 @@ package com.tomirapaccioni.botplatform.payment.application.service;
 
 import com.tomirapaccioni.botplatform.payment.application.dto.CreatePreferenceResult;
 import com.tomirapaccioni.botplatform.payment.application.dto.TransactionDTO;
-import com.tomirapaccioni.botplatform.payment.domain.SubscriptionPlan;
+import com.tomirapaccioni.botplatform.contracts.SubscriptionPlan;
 import com.tomirapaccioni.botplatform.payment.infrastructure.identity.IdentityClient;
 import com.tomirapaccioni.botplatform.payment.infrastructure.mercadopago.MercadoPagoClient;
 import com.tomirapaccioni.botplatform.payment.infrastructure.mercadopago.MercadoPagoWebhookValidator;
+import com.tomirapaccioni.botplatform.payment.application.port.PlatformEventPublisher;
 import com.tomirapaccioni.botplatform.payment.infrastructure.mercadopago.PaymentMetadataUtils;
 import com.tomirapaccioni.botplatform.payment.infrastructure.mercadopago.WebhookPayloadParser;
 import com.tomirapaccioni.botplatform.payment.infrastructure.subscription.SubscriptionClient;
+import com.tomirapaccioni.botplatform.events.EventPayloadKeys;
+import com.tomirapaccioni.botplatform.events.EventType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -24,6 +27,7 @@ public class PaymentApplicationService {
     private final MercadoPagoWebhookValidator webhookValidator;
     private final IdentityClient identityClient;
     private final SubscriptionClient subscriptionClient;
+    private final PlatformEventPublisher platformEventPublisher;
 
     public CreatePreferenceResult createPreference(Long userId, SubscriptionPlan plan, String backUrl, String bearerToken) {
         if (plan == SubscriptionPlan.FREE) {
@@ -108,6 +112,9 @@ public class PaymentApplicationService {
             Long userId = Long.parseLong(parts[0].replace("user_", ""));
             SubscriptionPlan plan = SubscriptionPlan.valueOf(parts[1]);
             subscriptionClient.onPaymentApproved(userId, plan, preapprovalId);
+            platformEventPublisher.publish(EventType.PAYMENT_APPROVED, userId, Map.of(
+                    EventPayloadKeys.PLAN, plan.name(),
+                    EventPayloadKeys.EXTERNAL_PAYMENT_ID, preapprovalId));
         } catch (Exception e) {
             log.error("Error procesando suscripción {}: {}", preapprovalId, e.getMessage(), e);
         }
@@ -127,8 +134,13 @@ public class PaymentApplicationService {
         }
         if ("COMPLETED".equals(transaction.getStatus())) {
             subscriptionClient.onPaymentApproved(userId, plan, transaction.getTransactionId());
+            platformEventPublisher.publish(EventType.PAYMENT_APPROVED, userId, Map.of(
+                    EventPayloadKeys.PLAN, plan.name(),
+                    EventPayloadKeys.EXTERNAL_PAYMENT_ID, transaction.getTransactionId()));
         } else if ("FAILED".equals(transaction.getStatus()) || "REJECTED".equals(transaction.getStatus()) || "CANCELLED".equals(transaction.getStatus())) {
             subscriptionClient.onPaymentFailed(userId, transaction.getTransactionId());
+            platformEventPublisher.publish(EventType.PAYMENT_FAILED, userId, Map.of(
+                    EventPayloadKeys.EXTERNAL_PAYMENT_ID, transaction.getTransactionId()));
         }
     }
 }

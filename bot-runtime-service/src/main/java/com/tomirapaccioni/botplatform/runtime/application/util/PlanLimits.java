@@ -1,6 +1,6 @@
 package com.tomirapaccioni.botplatform.runtime.application.util;
 
-import com.tomirapaccioni.botplatform.runtime.domain.subscription.SubscriptionPlan;
+import com.tomirapaccioni.botplatform.contracts.SubscriptionPlan;
 
 /**
  * Límites por plan (mensajes/mes). Misma lógica que subscription-service.

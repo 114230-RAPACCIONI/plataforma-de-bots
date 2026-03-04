@@ -1,5 +1,6 @@
 package com.tomirapaccioni.botplatform.payment.domain;
 
+import com.tomirapaccioni.botplatform.contracts.SubscriptionPlan;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

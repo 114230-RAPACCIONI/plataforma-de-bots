@@ -1,7 +1,12 @@
-package com.tomirapaccioni.botplatform.subscription.domain;
+package com.tomirapaccioni.botplatform.contracts;
 
 import java.math.BigDecimal;
 
+/**
+ * Planes de suscripción — fuente única de verdad para toda la plataforma.
+ * subscription-service es el owner del dominio; payment-service y bot-runtime
+ * referencian este enum para consistencia en APIs y límites.
+ */
 public enum SubscriptionPlan {
     FREE,
     STARTER,

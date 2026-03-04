@@ -1,5 +1,6 @@
 package com.tomirapaccioni.botplatform.subscription.domain;
 
+import com.tomirapaccioni.botplatform.contracts.SubscriptionPlan;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;

@@ -13,6 +13,8 @@
 
     <!-- POM agregador: permite abrir un unico proyecto en el IDE y ejecutar cualquier microservicio -->
     <modules>
+        <module>platform-api-contracts</module>
+        <module>platform-events</module>
         <module>logging-config</module>
         <module>api-gateway</module>
         <module>analytics-service</module>
@@ -26,5 +28,6 @@
         <module>webhook-service</module>
         <module>audit-service</module>
         <module>knowledge-service</module>
+        <module>crm-service</module>
     </modules>
 </project>

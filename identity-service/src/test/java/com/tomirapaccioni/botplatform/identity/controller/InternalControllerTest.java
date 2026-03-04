@@ -13,6 +13,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -36,6 +37,8 @@ class InternalControllerTest {
     private SubscriptionServiceClient subscriptionClient;
     @Mock
     private NotificationServiceClient notificationClient;
+    @Mock
+    private Environment environment;
 
     @InjectMocks
     private InternalController internalController;
@@ -44,6 +47,7 @@ class InternalControllerTest {
     void setUp() {
         org.springframework.test.util.ReflectionTestUtils.setField(internalController, "internalKey", "secret-key");
         org.springframework.test.util.ReflectionTestUtils.setField(internalController, "verificationBaseUrl", "http://localhost:8080");
+        lenient().when(environment.getActiveProfiles()).thenReturn(new String[]{"test"});
     }
 
     @Test

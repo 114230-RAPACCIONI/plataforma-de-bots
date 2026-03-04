@@ -3,9 +3,11 @@ package com.tomirapaccioni.botplatform.payment.application.service;
 import com.tomirapaccioni.botplatform.payment.application.dto.CreatePreferenceResult;
 import com.tomirapaccioni.botplatform.payment.application.dto.MeResponseDTO;
 import com.tomirapaccioni.botplatform.payment.application.dto.TransactionDTO;
-import com.tomirapaccioni.botplatform.payment.domain.SubscriptionPlan;
+import com.tomirapaccioni.botplatform.contracts.SubscriptionPlan;
+import com.tomirapaccioni.botplatform.events.EventType;
 import com.tomirapaccioni.botplatform.payment.infrastructure.identity.IdentityClient;
 import com.tomirapaccioni.botplatform.payment.infrastructure.mercadopago.MercadoPagoClient;
+import com.tomirapaccioni.botplatform.payment.application.port.PlatformEventPublisher;
 import com.tomirapaccioni.botplatform.payment.infrastructure.mercadopago.MercadoPagoWebhookValidator;
 import com.tomirapaccioni.botplatform.payment.infrastructure.subscription.SubscriptionClient;
 import org.junit.jupiter.api.Test;
@@ -33,6 +35,8 @@ class PaymentApplicationServiceTest {
     private IdentityClient identityClient;
     @Mock
     private SubscriptionClient subscriptionClient;
+    @Mock
+    private PlatformEventPublisher platformEventPublisher;
 
     @InjectMocks
     private PaymentApplicationService service;
@@ -116,6 +120,7 @@ class PaymentApplicationServiceTest {
 
         assertThat(result.get("status")).isEqualTo("ok");
         verify(subscriptionClient).onPaymentApproved(1L, SubscriptionPlan.STARTER, "pre123");
+        verify(platformEventPublisher).publish(eq(EventType.PAYMENT_APPROVED), eq(1L), argThat(m -> "STARTER".equals(m.get("plan")) && "pre123".equals(m.get("externalPaymentId"))));
     }
 
     @Test
@@ -132,6 +137,7 @@ class PaymentApplicationServiceTest {
 
         assertThat(result.get("status")).isEqualTo("ok");
         verify(subscriptionClient).onPaymentApproved(1L, SubscriptionPlan.STARTER, "pay123");
+        verify(platformEventPublisher).publish(eq(EventType.PAYMENT_APPROVED), eq(1L), argThat(m -> "STARTER".equals(m.get("plan")) && "pay123".equals(m.get("externalPaymentId"))));
     }
 
     @Test
@@ -148,6 +154,7 @@ class PaymentApplicationServiceTest {
 
         assertThat(result.get("status")).isEqualTo("ok");
         verify(subscriptionClient).onPaymentFailed(2L, "pay456");
+        verify(platformEventPublisher).publish(eq(EventType.PAYMENT_FAILED), eq(2L), argThat(m -> "pay456".equals(m.get("externalPaymentId"))));
     }
 
     @Test

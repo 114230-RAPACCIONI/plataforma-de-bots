@@ -1,5 +1,6 @@
 package com.tomirapaccioni.botplatform.payment;
 
+import com.tomirapaccioni.botplatform.contracts.SubscriptionPlan;
 import com.tomirapaccioni.botplatform.payment.infrastructure.identity.IdentityClient;
 import com.tomirapaccioni.botplatform.payment.infrastructure.mercadopago.MercadoPagoClient;
 import com.tomirapaccioni.botplatform.payment.infrastructure.mercadopago.MercadoPagoWebhookValidator;
@@ -9,12 +10,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -32,16 +34,16 @@ class PaymentControllerIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private IdentityClient identityClient;
 
-    @MockBean
+    @MockitoBean
     private MercadoPagoClient mercadoPagoClient;
 
-    @MockBean
+    @MockitoBean
     private SubscriptionClient subscriptionClient;
 
-    @MockBean
+    @MockitoBean
     private MercadoPagoWebhookValidator webhookValidator;
 
     @Test
@@ -82,5 +84,23 @@ class PaymentControllerIntegrationTest {
     void getStatus_withoutAuth_returns4xx() throws Exception {
         mockMvc.perform(get("/api/payments/status/pay123"))
                 .andExpect(status().is4xxClientError());
+    }
+
+    @Test
+    @DisplayName("Webhook subscription_preapproval calls subscription onPaymentApproved and returns 200")
+    void webhook_subscriptionPreapproval_callsSubscriptionOnPaymentApproved() throws Exception {
+        when(webhookValidator.validate(any(), any(), eq("pre123"))).thenReturn(true);
+        when(mercadoPagoClient.getPreapprovalExternalReference(eq("pre123"))).thenReturn("user_1_plan_STARTER");
+        when(subscriptionClient.onPaymentApproved(eq(1L), eq(SubscriptionPlan.STARTER), eq("pre123"))).thenReturn(true);
+
+        mockMvc.perform(post("/api/payments/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"subscription_preapproval\",\"data\":{\"id\":\"pre123\"}}")
+                        .header("x-signature", "ts=1,v1=abc")
+                        .header("x-request-id", "req-1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ok"));
+
+        verify(subscriptionClient).onPaymentApproved(eq(1L), eq(SubscriptionPlan.STARTER), eq("pre123"));
     }
 }

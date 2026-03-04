@@ -1,10 +1,8 @@
 package com.tomirapaccioni.botplatform.botcatalog.controller;
 
 import com.tomirapaccioni.botplatform.botcatalog.BotCatalogServiceApplication;
-import com.tomirapaccioni.botplatform.botcatalog.application.dto.BotVersionDTO;
 import com.tomirapaccioni.botplatform.botcatalog.application.service.BotCatalogApplicationService;
 import com.tomirapaccioni.botplatform.botcatalog.domain.Bot;
-import com.tomirapaccioni.botplatform.botcatalog.domain.BotConfig;
 import com.tomirapaccioni.botplatform.botcatalog.domain.BotType;
 import com.tomirapaccioni.botplatform.botcatalog.domain.BotVersion;
 import com.tomirapaccioni.botplatform.botcatalog.domain.BotVersionStatus;
@@ -16,11 +14,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDateTime;
@@ -42,10 +40,10 @@ class UserBotControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private BotCatalogApplicationService botCatalogService;
 
-    @MockBean
+    @MockitoBean
     private CurrentUserProvider currentUserProvider;
 
     private static final Long USER_ID = 1L;

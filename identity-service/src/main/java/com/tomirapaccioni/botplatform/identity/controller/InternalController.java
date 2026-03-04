@@ -14,15 +14,18 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Arrays;
 import java.util.Map;
 
 /**
  * Endpoints internos: otros microservicios (X-Internal-Key) y post-registro (JWT).
+ * En perfil prod/production, X-Internal-Key es obligatoria y debe coincidir con INTERNAL_KEY.
  */
 @Slf4j
 @RestController
@@ -31,10 +34,13 @@ import java.util.Map;
 @Tag(name = "Interno", description = "Llamadas desde otros servicios y post-registro")
 public class InternalController {
 
+    private static final String[] PROD_PROFILES = {"prod", "production"};
+
     private final UserService userService;
     private final OrganizationService organizationService;
     private final SubscriptionServiceClient subscriptionClient;
     private final NotificationServiceClient notificationClient;
+    private final Environment environment;
 
     @Value("${app.internal.key:}")
     private String internalKey;
@@ -115,7 +121,17 @@ public class InternalController {
                 .orElse(ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Not a member or insufficient role")));
     }
 
+    /**
+     * En prod: INTERNAL_KEY debe estar definida y el header debe coincidir; si no → 401.
+     * En dev: si app.internal.key está vacía, se acepta cualquier petición (para facilitar pruebas).
+     */
     private boolean isValidInternalKey(String key) {
+        boolean isProd = Arrays.stream(environment.getActiveProfiles())
+                .anyMatch(p -> Arrays.stream(PROD_PROFILES).anyMatch(prod -> prod.equalsIgnoreCase(p)));
+        if (isProd) {
+            if (internalKey == null || internalKey.isBlank()) return false;
+            return key != null && !key.isBlank() && key.equals(internalKey);
+        }
         if (internalKey == null || internalKey.isBlank()) return true;
         return key != null && key.equals(internalKey);
     }

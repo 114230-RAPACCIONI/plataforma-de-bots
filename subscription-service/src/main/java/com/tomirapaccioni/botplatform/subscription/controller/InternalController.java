@@ -1,11 +1,11 @@
 package com.tomirapaccioni.botplatform.subscription.controller;
 
 import com.tomirapaccioni.botplatform.subscription.application.service.SubscriptionApplicationService;
+import com.tomirapaccioni.botplatform.subscription.config.InternalKeyValidator;
 import com.tomirapaccioni.botplatform.subscription.controller.support.InternalPayloadParser;
 import com.tomirapaccioni.botplatform.subscription.domain.Subscription;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -19,15 +19,13 @@ import java.util.Map;
 public class InternalController {
 
     private final SubscriptionApplicationService service;
-
-    @Value("${app.internal.key:}")
-    private String internalKey;
+    private final InternalKeyValidator internalKeyValidator;
 
     @PostMapping("/on-payment-approved")
     public ResponseEntity<?> onPaymentApproved(
             @RequestBody Map<String, Object> body,
             @RequestHeader(value = "X-Internal-Key", required = false) String key) {
-        if (!isValidKey(key)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid X-Internal-Key"));
+        if (!internalKeyValidator.isValid(key)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid or missing X-Internal-Key"));
         InternalPayloadParser.PaymentApprovedPayload payload = InternalPayloadParser.parsePaymentApproved(body);
         if (payload == null) return ResponseEntity.badRequest().body(Map.of("error", "userId and plan required"));
         try {
@@ -44,7 +42,7 @@ public class InternalController {
     public ResponseEntity<?> onPaymentFailed(
             @RequestBody Map<String, Object> body,
             @RequestHeader(value = "X-Internal-Key", required = false) String key) {
-        if (!isValidKey(key)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid X-Internal-Key"));
+        if (!internalKeyValidator.isValid(key)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid or missing X-Internal-Key"));
         InternalPayloadParser.UserIdPayload payload = InternalPayloadParser.parsePaymentFailed(body);
         if (payload == null) return ResponseEntity.badRequest().body(Map.of("error", "userId required"));
         try {
@@ -61,7 +59,7 @@ public class InternalController {
     public ResponseEntity<?> createInitial(
             @RequestBody Map<String, Object> body,
             @RequestHeader(value = "X-Internal-Key", required = false) String key) {
-        if (!isValidKey(key)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid X-Internal-Key"));
+        if (!internalKeyValidator.isValid(key)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid or missing X-Internal-Key"));
         Long userId = InternalPayloadParser.parseCreateInitial(body);
         if (userId == null) return ResponseEntity.badRequest().body(Map.of("error", "userId required"));
         try {
@@ -74,8 +72,4 @@ public class InternalController {
         }
     }
 
-    private boolean isValidKey(String key) {
-        if (internalKey == null || internalKey.isBlank()) return true;
-        return key != null && key.equals(internalKey);
-    }
 }
