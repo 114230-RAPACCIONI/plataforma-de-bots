@@ -4,6 +4,7 @@ import com.tomirapaccioni.botplatform.crm.application.dto.ContactConversationRes
 import com.tomirapaccioni.botplatform.crm.application.dto.ContactResponse;
 import com.tomirapaccioni.botplatform.crm.application.dto.LinkConversationRequest;
 import com.tomirapaccioni.botplatform.crm.application.dto.ResolveContactRequest;
+import com.tomirapaccioni.botplatform.crm.application.port.ContactLinkedEventPublisher;
 import com.tomirapaccioni.botplatform.crm.domain.Contact;
 import com.tomirapaccioni.botplatform.crm.domain.ContactConversation;
 import com.tomirapaccioni.botplatform.crm.domain.ContactIdentifier;
@@ -30,6 +31,7 @@ public class ContactApplicationService {
     private final ContactRepository contactRepository;
     private final ContactIdentifierRepository contactIdentifierRepository;
     private final ContactConversationRepository contactConversationRepository;
+    private final ContactLinkedEventPublisher contactLinkedEventPublisher;
 
     /**
      * Obtiene un contacto existente por (userId, botId, channel, externalId) o lo crea con los datos opcionales.
@@ -90,6 +92,7 @@ public class ContactApplicationService {
             .channel(request.getChannel())
             .build();
         contactConversationRepository.save(cc);
+        contactLinkedEventPublisher.publishContactLinked(contact.getUserId(), contact.getId(), request.getConversationId());
         log.debug("Conversación enlazada: contactId={} conversationId={} botId={}", contact.getId(), request.getConversationId(), request.getBotId());
     }
 
@@ -116,6 +119,16 @@ public class ContactApplicationService {
         return contactRepository.findById(contactId)
                 .filter(c -> userId.equals(c.getUserId()))
                 .map(this::toResponse);
+    }
+
+    /**
+     * Obtiene el contactId asociado a una conversación si el contacto pertenece al usuario (para enriquecer webhooks).
+     */
+    public Optional<Long> getContactIdByConversationId(Long userId, String conversationId) {
+        if (userId == null || conversationId == null || conversationId.isBlank()) return Optional.empty();
+        return contactConversationRepository.findFirstByConversationId(conversationId)
+                .filter(cc -> cc.getContact() != null && userId.equals(cc.getContact().getUserId()))
+                .map(cc -> cc.getContact().getId());
     }
 
     /**

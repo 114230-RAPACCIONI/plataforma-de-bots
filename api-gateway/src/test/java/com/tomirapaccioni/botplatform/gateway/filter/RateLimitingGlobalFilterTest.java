@@ -46,7 +46,7 @@ class RateLimitingGlobalFilterTest {
 
     @BeforeEach
     void setUp() {
-        filter = new RateLimitingGlobalFilter(2, 3);
+        filter = new RateLimitingGlobalFilter(2, 3, "http://localhost:4200");
         lenient().when(chain.filter(any(ServerWebExchange.class))).thenAnswer(inv -> {
             chainCalled.set(true);
             return Mono.empty();

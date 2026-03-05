@@ -29,5 +29,6 @@
         <module>audit-service</module>
         <module>knowledge-service</module>
         <module>crm-service</module>
+        <module>automation-service</module>
     </modules>
 </project>

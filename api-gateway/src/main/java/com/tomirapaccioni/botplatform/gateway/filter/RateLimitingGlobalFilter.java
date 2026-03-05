@@ -37,6 +37,7 @@ public class RateLimitingGlobalFilter implements GlobalFilter, Ordered {
 
     private final int limitLoginRegister;
     private final int limitBotMessage;
+    private final String corsAllowedOrigins;
     private final ConcurrentHashMap<String, Deque<Instant>> loginRegisterBuckets = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Deque<Instant>> botMessageBuckets = new ConcurrentHashMap<>();
 
@@ -45,9 +46,11 @@ public class RateLimitingGlobalFilter implements GlobalFilter, Ordered {
 
     public RateLimitingGlobalFilter(
             @Value("${app.rate-limit.login-register:10}") int limitLoginRegister,
-            @Value("${app.rate-limit.bot-message:120}") int limitBotMessage) {
+            @Value("${app.rate-limit.bot-message:120}") int limitBotMessage,
+            @Value("${CORS_ALLOWED_ORIGINS:http://localhost:4200,http://localhost:3000,http://localhost:5173,http://127.0.0.1:4200}") String corsAllowedOrigins) {
         this.limitLoginRegister = Math.max(1, limitLoginRegister);
         this.limitBotMessage = Math.max(1, limitBotMessage);
+        this.corsAllowedOrigins = corsAllowedOrigins != null ? corsAllowedOrigins : "";
     }
 
     @Override
@@ -78,12 +81,12 @@ public class RateLimitingGlobalFilter implements GlobalFilter, Ordered {
                     .flatMap(allowed -> {
                         if (allowed) return chain.filter(exchange);
                         log.warn("Rate limit exceeded: {} key={}", label, maskKey(key));
-                        return GatewayResponseUtils.writeJsonError(exchange, HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_REQUESTS", message429);
+                        return GatewayResponseUtils.writeJsonErrorWithCors(exchange, HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_REQUESTS", message429, corsAllowedOrigins);
                     });
         }
         if (!allowRequestInMemory(key, buckets, limit)) {
             log.warn("Rate limit exceeded: {} key={}", label, maskKey(key));
-            return GatewayResponseUtils.writeJsonError(exchange, HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_REQUESTS", message429);
+            return GatewayResponseUtils.writeJsonErrorWithCors(exchange, HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_REQUESTS", message429, corsAllowedOrigins);
         }
         return chain.filter(exchange);
     }

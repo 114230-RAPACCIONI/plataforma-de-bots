@@ -20,14 +20,6 @@ target/
 *.iws
 out/
 
-# Eclipse
-.project
-.classpath
-.settings/
-bin/
-
-# VS Code (excluir configuraciones compartidas si lo prefieres)
-.vscode/
 
 # Archivos compilados Java
 *.class

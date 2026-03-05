@@ -2,11 +2,10 @@ package com.tomirapaccioni.botplatform.identity.controller;
 
 import com.tomirapaccioni.botplatform.identity.application.dto.OnUserRegisteredRequestDTO;
 import com.tomirapaccioni.botplatform.identity.application.service.OrganizationService;
+import com.tomirapaccioni.botplatform.identity.application.service.PostRegistrationService;
 import com.tomirapaccioni.botplatform.identity.application.service.UserService;
 import com.tomirapaccioni.botplatform.identity.domain.OrganizationRole;
 import com.tomirapaccioni.botplatform.identity.domain.User;
-import com.tomirapaccioni.botplatform.identity.infrastructure.integration.NotificationServiceClient;
-import com.tomirapaccioni.botplatform.identity.infrastructure.integration.SubscriptionServiceClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,8 +22,12 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class InternalControllerTest {
@@ -34,9 +37,7 @@ class InternalControllerTest {
     @Mock
     private OrganizationService organizationService;
     @Mock
-    private SubscriptionServiceClient subscriptionClient;
-    @Mock
-    private NotificationServiceClient notificationClient;
+    private PostRegistrationService postRegistrationService;
     @Mock
     private Environment environment;
 
@@ -46,7 +47,6 @@ class InternalControllerTest {
     @BeforeEach
     void setUp() {
         org.springframework.test.util.ReflectionTestUtils.setField(internalController, "internalKey", "secret-key");
-        org.springframework.test.util.ReflectionTestUtils.setField(internalController, "verificationBaseUrl", "http://localhost:8080");
         lenient().when(environment.getActiveProfiles()).thenReturn(new String[]{"test"});
     }
 
@@ -125,14 +125,11 @@ class InternalControllerTest {
         body.setEmail("u@test.com");
         body.setName("User");
         body.setVerificationToken("vt");
-        when(subscriptionClient.isConfigured()).thenReturn(true);
-        when(notificationClient.isConfigured()).thenReturn(true);
 
         ResponseEntity<?> response = internalController.onUserRegistered(body);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        verify(subscriptionClient).createInitialSubscription(1L);
-        verify(notificationClient).sendVerificationEmail(eq("u@test.com"), eq("User"), any());
+        verify(postRegistrationService).completePostRegistration(eq(body));
         SecurityContextHolder.clearContext();
     }
 

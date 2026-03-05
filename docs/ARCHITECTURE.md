@@ -2,14 +2,14 @@
 
 ## Visión general
 
-- **Backend:** monorepo Maven con 12 microservicios + **API Gateway** + librería compartida **logging-config**.
+- **Backend:** monorepo Maven con 13 microservicios + **API Gateway** + librería compartida **logging-config**.
 - **Frontend:** aplicación Angular (proyecto separado) que consume solo el API Gateway.
 - **Comunicación:** REST síncrona; RestTemplate entre servicios; WebClient en el gateway para validación de API Key.
 
 ## API Gateway (puerto 8080)
 
 - Punto de entrada único para el frontend.
-- **Rutas:** por path bajo `/api/` hacia cada microservicio (auth, subscriptions, payments, user/bots, user/api-keys, bot/message, analytics, webhooks, audit, knowledge, internal/on-user-registered, internal/audit, internal/knowledge).
+- **Rutas:** por path bajo `/api/` hacia cada microservicio (auth, subscriptions, payments, user/bots, user/api-keys, bot/message, analytics, webhooks, audit, knowledge, crm, automation, internal/on-user-registered, internal/audit, internal/knowledge, internal/crm).
 - **Funciones:** CORS, rate limiting (Redis o in-memory), propagación de JWT, resolución de **X-API-Key** contra api-key-service y añadido de **X-Internal-Key** a las peticiones hacia los servicios.
 
 ## Microservicios
@@ -27,6 +27,8 @@
 | webhook-service | 8089 | CRUD endpoints de webhook, entregas, dispatch interno |
 | audit-service | 8090 | Ingesta de eventos, listado y export (CSV/PDF/Excel) |
 | knowledge-service | 8091 | Chunks por bot, embeddings, búsqueda para RAG |
+| crm-service | 8092 | Contactos, identificadores por canal, conversaciones; resolución (channel + external_id); APIs internas (resolve, link conversation, contact by conversation) |
+| automation-service | 8093 | Motor de automatización: reglas trigger+acciones; consume eventos (message.responded, conversation.created); acciones send_webhook, send_email; CRUD reglas vía API |
 
 ## Flujos entre servicios
 
@@ -36,6 +38,8 @@
 4. **Creación de bot:** bot-catalog-service usa subscription-service (can-create-bot).
 5. **Auditoría:** varios servicios envían eventos a audit-service vía RestTemplate (X-Internal-Key).
 6. **Validación API Key:** gateway → api-key-service (/api/internal/validate).
+7. **CRM:** bot-runtime publica **conversation.created** (y message.responded) al bus; crm-service consume y crea/enlaza contactos y conversaciones. webhook-service puede enriquecer entregas message_processed con **contact_id** y **conversation_id** consultando a crm-service (opcional, con `app.crm.url`).
+8. **Automatización:** automation-service consume de la cola `automation.rules` (bindings: message.received, message.responded, conversation.created). Por cada evento, matchea reglas por userId, eventType y trigger_filters; ejecuta acciones (send_webhook, send_email) en secuencia con idempotencia (eventId+ruleId). API REST /api/automation/rules para CRUD (JWT).
 
 ## Bases de datos
 

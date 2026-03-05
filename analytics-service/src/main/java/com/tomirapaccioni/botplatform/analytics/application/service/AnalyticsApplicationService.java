@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 
@@ -22,6 +23,7 @@ public class AnalyticsApplicationService {
     private final SubscriptionClient subscriptionClient;
     private final BotCatalogClient botCatalogClient;
     private final BotRuntimeClient botRuntimeClient;
+    private final UsageAggregateService usageAggregateService;
 
     public AnalyticsUsageDTO getCurrentUserUsage(String authorizationHeader) {
         Long userId = SecurityUtils.getCurrentUserId();
@@ -30,9 +32,14 @@ public class AnalyticsApplicationService {
         }
 
         Map<String, Object> usage = subscriptionClient.getUsage(authorizationHeader);
-        int currentCount = getInt(usage, "currentCount", 0);
         int messageLimit = getInt(usage, "messageLimit", -1);
-        double usagePercentage = getDouble(usage, "usagePercentage", 0.0);
+        long totalMessagesThisMonth = usageAggregateService.getMessageCountForMonth(userId, YearMonth.now());
+        if (totalMessagesThisMonth == 0) {
+            totalMessagesThisMonth = getInt(usage, "currentCount", 0);
+        }
+        double usagePercentage = messageLimit > 0
+            ? (100.0 * totalMessagesThisMonth / messageLimit)
+            : getDouble(usage, "usagePercentage", 0.0);
 
         long activeBots = 0;
         if (botCatalogClient.isConfigured()) {
@@ -42,7 +49,7 @@ public class AnalyticsApplicationService {
 
         return AnalyticsUsageDTO.builder()
                 .userId(userId)
-                .totalMessagesThisMonth(currentCount)
+                .totalMessagesThisMonth(totalMessagesThisMonth)
                 .messageLimit(messageLimit)
                 .usagePercentage(usagePercentage)
                 .activeBots(activeBots)

@@ -23,6 +23,7 @@
 | **webhook-service** | 8089 | CRUD webhook endpoints, deliveries, internal dispatch (POST /api/internal/webhooks/dispatch) | None (sink; called by bot-runtime, subscription, bot-catalog) | H2/PostgreSQL (webhook_endpoints, webhook_deliveries) |
 | **audit-service** | 8090 | Ingest events (POST /api/internal/audit/events), list, export CSV/PDF/Excel | None (sink) | H2/PostgreSQL (audit_events) |
 | **knowledge-service** | 8091 | Chunks per bot, embeddings (OpenAI), search for RAG | bot-catalog (validate bot ownership) | H2/PostgreSQL (knowledge_chunks) |
+| **crm-service** | 8092 | Contactos, identificadores (channel + external_id), conversaciones; resolve, link conversation; GET contact by conversationId (para webhook) | None (sink para eventos; webhook-service llama a CRM para enriquecer payload) | H2/PostgreSQL (contacts, contact_identifiers, contact_conversations) |
 
 **Communication pattern:** All inter-service calls are **synchronous REST** (RestTemplate). Gateway uses **WebClient** only for API Key validation. **No message broker** (Kafka/RabbitMQ). Audit clients use **@Async** for fire-and-forget HTTP to avoid blocking callers.
 

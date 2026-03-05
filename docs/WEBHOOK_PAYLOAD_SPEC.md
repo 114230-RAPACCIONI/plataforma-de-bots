@@ -51,6 +51,8 @@ Emitido cuando el bot procesa un mensaje del usuario y genera respuesta.
 | `conversationId`      | string | ID del contexto de conversación (conversation_context). Permite asociar todos los mensajes de la misma conversación. |
 | `channel`             | string | Canal de origen. Por defecto `"api"`. Futuro: `whatsapp`, `webchat`, etc. |
 | `external_contact_id` | string | Identificador del “contacto” en el canal (ej. sessionId para API, teléfono para WhatsApp). Útil para CRM. |
+| `conversation_id`     | string | *(Enriquecido por webhook-service)* Mismo valor que conversationContextId; presente cuando el payload incluye conversación. |
+| `contact_id`          | number | *(Enriquecido por webhook-service)* ID del contacto en el CRM, si webhook-service tiene configurado `app.crm.url` y existe enlace conversación–contacto. |
 
 **Ejemplo:**
 

@@ -18,7 +18,7 @@ Toda la plataforma utiliza un formato común de respuesta de error en JSON:
 - **timestamp**: ISO-8601 del momento del error.
 - **path**: Ruta del request que generó el error (opcional, puede ser vacío).
 
-Para compatibilidad con clientes existentes, en algunos servicios se incluye también el campo **error** (código o mensaje según el servicio).
+Para compatibilidad con clientes existentes, los servicios incluyen también el campo **error** (normalmente el mismo valor que `code`). Se recomienda usar **code** para lógica (p. ej. redirigir a login si `code === 'UNAUTHORIZED'`) y **message** para mostrar al usuario.
 
 ## Handlers por servicio
 

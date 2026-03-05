@@ -66,6 +66,7 @@ En RabbitMQ se usarán **exchanges** y **queues** (no “tópicos” como en Kaf
 | **platform.messages** | message.received, message.responded, conversation.* | bot-runtime |
 | **platform.subscriptions** | subscription.updated, limit.reached | subscription-service |
 | **platform.payments** | payment.approved, payment.failed | payment-service |
+| **platform.users** | user.registered | identity-service |
 
 **Consumidores:** webhook-service (messages + subscriptions); subscription-service (payments); audit (opcional). Detalle en GUIA_IMPLEMENTACION_CHECKLIST 1.1.4 y en el módulo **platform-events**.
 
@@ -83,12 +84,14 @@ Se **mantiene** el endpoint **POST /api/internal/webhooks/dispatch** como **alte
 
 | Evento (routing key) | Publica | Consumidores |
 |----------------------|---------|---------------|
-| **conversation.created** | bot-runtime-service | crm-service (cola `crm.conversations` → getOrCreateContact + linkConversation) |
-| **message.responded** | bot-runtime-service | webhook-service (cola `webhook.messages` → entregas message_processed) |
-| **subscription.updated** | subscription-service | webhook-service (cola `webhook.subscriptions` → entregas plan_upgraded) |
+| **conversation.created** | bot-runtime-service | crm-service (cola `crm.conversations` → getOrCreateContact + linkConversation), automation-service (cola `automation.rules` → reglas que matchean) |
+| **message.received** | (futuro) | automation-service (cola `automation.rules`) |
+| **message.responded** | bot-runtime-service | webhook-service (cola `webhook.messages`), automation-service (cola `automation.rules`), analytics-service (cola `analytics.usage`), audit-service (cola `audit.messages` → audit_events) |
+| **subscription.updated** | subscription-service | webhook-service (cola `webhook.subscriptions` → entregas plan_upgraded), audit-service (cola `audit.subscriptions` → audit_events) |
 | **limit.reached** | subscription-service | webhook-service (cola `webhook.subscriptions` → entregas limit_reached) |
-| **payment.approved** | payment-service | subscription-service (cola `subscription.payments` → activateSubscriptionAfterPayment) |
-| **payment.failed** | payment-service | subscription-service (cola `subscription.payments` → handleFailedPayment) |
+| **payment.approved** | payment-service | subscription-service (cola `subscription.payments` → activateSubscriptionAfterPayment), audit-service (cola `audit.payments` → audit_events) |
+| **payment.failed** | payment-service | subscription-service (cola `subscription.payments` → handleFailedPayment), audit-service (cola `audit.payments`) |
+| **user.registered** | identity-service | (opcional: subscription/notification podrían consumir en el futuro) |
 
 ---
 

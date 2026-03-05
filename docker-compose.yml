@@ -30,6 +30,8 @@ services:
       WEBHOOK_SERVICE_URL: http://webhook-service:8089
       AUDIT_SERVICE_URL: http://audit-service:8090
       KNOWLEDGE_SERVICE_URL: http://knowledge-service:8091
+      CRM_SERVICE_URL: http://crm-service:8092
+      AUTOMATION_SERVICE_URL: http://automation-service:8093
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200,http://localhost:3000}
     depends_on:
       redis:
@@ -53,6 +55,10 @@ services:
       audit-service:
         condition: service_healthy
       knowledge-service:
+        condition: service_healthy
+      crm-service:
+        condition: service_healthy
+      automation-service:
         condition: service_healthy
     networks:
       - botplatform
@@ -198,10 +204,10 @@ services:
       - botplatform
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:8086/actuator/health"]
-      interval: 15s
-      timeout: 5s
-      retries: 3
-      start_period: 25s
+      interval: 10s
+      timeout: 10s
+      retries: 6
+      start_period: 60s
 
   subscription-service:
     build:
@@ -407,6 +413,72 @@ services:
       - botplatform
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:8091/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+  crm-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: crm-service
+    container_name: crm-service
+    ports:
+      - "8092:8092"
+    environment:
+      SERVER_PORT: 8092
+      JWT_SECRET: ${JWT_SECRET:-devJwtSecretKeyAtLeast256BitsLongForLocalDocker}
+      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      EVENTS_RABBITMQ_ENABLED: ${EVENTS_RABBITMQ_ENABLED:-true}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200,http://localhost:3000}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8092/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+  automation-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: automation-service
+    container_name: automation-service
+    ports:
+      - "8093:8093"
+    environment:
+      SERVER_PORT: 8093
+      JWT_SECRET: ${JWT_SECRET:-devJwtSecretKeyAtLeast256BitsLongForLocalDocker}
+      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      EVENTS_RABBITMQ_ENABLED: ${EVENTS_RABBITMQ_ENABLED:-true}
+      NOTIFICATION_SERVICE_URL: http://notification-service:8082
+      CRM_SERVICE_URL: http://crm-service:8092
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200,http://localhost:3000}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      crm-service:
+        condition: service_healthy
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8093/actuator/health"]
       interval: 15s
       timeout: 5s
       retries: 3

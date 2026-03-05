@@ -1,6 +1,7 @@
 package com.tomirapaccioni.botplatform.webhook.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tomirapaccioni.botplatform.webhook.client.CrmClient;
 import com.tomirapaccioni.botplatform.webhook.client.WebhookHttpClient;
 import com.tomirapaccioni.botplatform.webhook.config.WebhookRetryProperties;
 import com.tomirapaccioni.botplatform.webhook.domain.DeliveryStatus;
@@ -10,6 +11,7 @@ import com.tomirapaccioni.botplatform.webhook.domain.WebhookEventType;
 import com.tomirapaccioni.botplatform.webhook.repository.WebhookDeliveryRepository;
 import com.tomirapaccioni.botplatform.webhook.repository.WebhookEndpointRepository;
 import com.tomirapaccioni.botplatform.webhook.service.signature.SignatureService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -30,6 +32,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.lenient;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("WebhookDeliveryService")
@@ -45,11 +48,21 @@ class WebhookDeliveryServiceTest {
     private WebhookHttpClient webhookHttpClient;
     @Mock
     private SignatureService signatureService;
+    @Mock
+    private CrmClient crmClient;
+    @Mock
+    private IntegrationConfigService integrationConfigService;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Captor
     private ArgumentCaptor<WebhookDelivery> deliveryCaptor;
+
+    @BeforeEach
+    void setUp() {
+        lenient().when(integrationConfigService.findActiveByUserIdAndEvent(anyLong(), eq("ZAPIER"), any(WebhookEventType.class)))
+                .thenReturn(List.of());
+    }
 
     @Test
     @DisplayName("dispatchEvent - endpoints vacío -> no guarda deliveries")
@@ -59,7 +72,7 @@ class WebhookDeliveryServiceTest {
         WebhookRetryProperties props = new WebhookRetryProperties();
         WebhookDeliveryService service = new WebhookDeliveryService(
                 endpointService, endpointRepository, deliveryRepository, webhookHttpClient,
-                signatureService, objectMapper, clock, props
+                signatureService, objectMapper, clock, props, crmClient, integrationConfigService
         );
         when(endpointService.findActiveByUserIdAndEvent(10L, WebhookEventType.bot_published)).thenReturn(List.of());
 
@@ -78,7 +91,7 @@ class WebhookDeliveryServiceTest {
         WebhookRetryProperties props = new WebhookRetryProperties();
         WebhookDeliveryService service = new WebhookDeliveryService(
                 endpointService, endpointRepository, deliveryRepository, webhookHttpClient,
-                signatureService, objectMapper, clock, props
+                signatureService, objectMapper, clock, props, crmClient, integrationConfigService
         );
         WebhookEndpoint ep1 = WebhookEndpoint.builder().id(1L).secret("s1").url("u1").build();
         WebhookEndpoint ep2 = WebhookEndpoint.builder().id(2L).secret("s2").url("u2").build();
@@ -99,6 +112,27 @@ class WebhookDeliveryServiceTest {
     }
 
     @Test
+    @DisplayName("dispatchEvent message_processed con conversationContextId enriquece payload con conversation_id y contact_id si CRM responde")
+    void dispatchEvent_messageProcessed_enrichesPayloadWithCrm() {
+        Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
+        WebhookRetryProperties props = new WebhookRetryProperties();
+        when(crmClient.getContactIdByConversation(10L, "conv-99")).thenReturn(Optional.of(50L));
+        WebhookEndpoint ep = WebhookEndpoint.builder().id(1L).secret("s").url("https://u").build();
+        when(endpointService.findActiveByUserIdAndEvent(10L, WebhookEventType.message_processed)).thenReturn(List.of(ep));
+        WebhookDeliveryService service = new WebhookDeliveryService(
+                endpointService, endpointRepository, deliveryRepository, webhookHttpClient,
+                signatureService, objectMapper, clock, props, crmClient, integrationConfigService
+        );
+        Map<String, Object> payload = Map.of("botId", "b1", "conversationContextId", "conv-99");
+
+        service.dispatchEvent(10L, WebhookEventType.message_processed, payload);
+
+        verify(deliveryRepository).save(deliveryCaptor.capture());
+        String savedPayload = deliveryCaptor.getValue().getPayload();
+        assertThat(savedPayload).contains("conversation_id").contains("conv-99").contains("contact_id").contains("50");
+    }
+
+    @Test
     @DisplayName("attemptDelivery - endpoint inexistente -> marca FAILED y guarda")
     void attemptDelivery_endpointNotFound_marksFailed() {
         // Given
@@ -106,7 +140,7 @@ class WebhookDeliveryServiceTest {
         WebhookRetryProperties props = new WebhookRetryProperties();
         WebhookDeliveryService service = new WebhookDeliveryService(
                 endpointService, endpointRepository, deliveryRepository, webhookHttpClient,
-                signatureService, objectMapper, clock, props
+                signatureService, objectMapper, clock, props, crmClient, integrationConfigService
         );
         WebhookDelivery delivery = WebhookDelivery.builder()
                 .id(5L)
@@ -135,7 +169,7 @@ class WebhookDeliveryServiceTest {
         WebhookRetryProperties props = new WebhookRetryProperties();
         WebhookDeliveryService service = new WebhookDeliveryService(
                 endpointService, endpointRepository, deliveryRepository, webhookHttpClient,
-                signatureService, objectMapper, clock, props
+                signatureService, objectMapper, clock, props, crmClient, integrationConfigService
         );
         WebhookEndpoint endpoint = WebhookEndpoint.builder().id(1L).url("https://example.com").secret("secret").build();
         WebhookDelivery delivery = WebhookDelivery.builder()
@@ -174,7 +208,7 @@ class WebhookDeliveryServiceTest {
         props.setInitialRetrySeconds(30);
         WebhookDeliveryService service = new WebhookDeliveryService(
                 endpointService, endpointRepository, deliveryRepository, webhookHttpClient,
-                signatureService, objectMapper, clock, props
+                signatureService, objectMapper, clock, props, crmClient, integrationConfigService
         );
         WebhookEndpoint endpoint = WebhookEndpoint.builder().id(1L).url("https://example.com").secret("secret").build();
         WebhookDelivery delivery = WebhookDelivery.builder()
@@ -214,7 +248,7 @@ class WebhookDeliveryServiceTest {
         props.setInitialRetrySeconds(30);
         WebhookDeliveryService service = new WebhookDeliveryService(
                 endpointService, endpointRepository, deliveryRepository, webhookHttpClient,
-                signatureService, objectMapper, clock, props
+                signatureService, objectMapper, clock, props, crmClient, integrationConfigService
         );
         WebhookEndpoint endpoint = WebhookEndpoint.builder().id(1L).url("https://example.com").secret("secret").build();
         WebhookDelivery delivery = WebhookDelivery.builder()
@@ -250,7 +284,7 @@ class WebhookDeliveryServiceTest {
         props.setInitialRetrySeconds(30);
         WebhookDeliveryService service = new WebhookDeliveryService(
                 endpointService, endpointRepository, deliveryRepository, webhookHttpClient,
-                signatureService, objectMapper, clock, props
+                signatureService, objectMapper, clock, props, crmClient, integrationConfigService
         );
 
         // When

@@ -18,7 +18,10 @@ public enum EventType {
     PAYMENT_FAILED("payment.failed"),
 
     USER_REGISTERED("user.registered"),
-    BOT_PUBLISHED("bot.published");
+    BOT_PUBLISHED("bot.published"),
+
+    CONTACT_CREATED("contact.created"),
+    CONTACT_LINKED("contact.linked");
 
     private final String type;
 

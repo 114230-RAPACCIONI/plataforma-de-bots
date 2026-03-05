@@ -4,8 +4,11 @@ import com.tomirapaccioni.botplatform.audit.application.dto.AuditEventRequestDTO
 import com.tomirapaccioni.botplatform.audit.application.dto.AuditEventResponseDTO;
 import com.tomirapaccioni.botplatform.audit.application.dto.ExportResultDTO;
 import com.tomirapaccioni.botplatform.audit.application.port.AuditExportRenderer;
+import com.tomirapaccioni.botplatform.audit.domain.AuditAction;
 import com.tomirapaccioni.botplatform.audit.domain.AuditEvent;
 import com.tomirapaccioni.botplatform.audit.infrastructure.persistence.AuditEventRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -16,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -25,6 +29,7 @@ public class AuditService {
 
     private final AuditEventRepository repository;
     private final AuditExportRenderer auditExportRenderer;
+    private final ObjectMapper objectMapper;
 
     /** Máximo de filas en una exportación para no sobrecargar memoria. */
     public static final int MAX_EXPORT_ROWS = 10_000;
@@ -43,6 +48,46 @@ public class AuditService {
         event = repository.save(event);
         log.debug("Audit event recorded: id={}, userId={}, action={}", event.getId(), event.getUserId(), event.getAction());
         return event;
+    }
+
+    /**
+     * Registra un evento de auditoría desde un evento del bus (subscription.updated, payment.approved, message.responded, etc.).
+     */
+    @Transactional
+    public AuditEvent recordFromPlatformEvent(String eventType, Long userId, String eventId, Map<String, Object> payload) {
+        AuditAction action = mapEventTypeToAction(eventType);
+        if (action == null) {
+            log.debug("Event type not mapped for audit: {}", eventType);
+            return null;
+        }
+        String metadata = payload != null && !payload.isEmpty() ? truncateJsonPayload(payload) : null;
+        AuditEventRequestDTO dto = new AuditEventRequestDTO();
+        dto.setUserId(userId);
+        dto.setAction(action);
+        dto.setResourceType(eventType);
+        dto.setResourceId(eventId);
+        dto.setMetadata(metadata);
+        return record(dto);
+    }
+
+    private static AuditAction mapEventTypeToAction(String eventType) {
+        if (eventType == null) return null;
+        return switch (eventType) {
+            case "subscription.updated" -> AuditAction.subscription_updated;
+            case "payment.approved" -> AuditAction.payment_approved;
+            case "payment.failed" -> AuditAction.payment_failed;
+            case "message.responded" -> AuditAction.message_responded;
+            default -> null;
+        };
+    }
+
+    private String truncateJsonPayload(Map<String, Object> payload) {
+        try {
+            String json = objectMapper.writeValueAsString(payload);
+            return truncate(json, 2000);
+        } catch (JsonProcessingException e) {
+            return truncate(payload.toString(), 2000);
+        }
     }
 
     public Page<AuditEventResponseDTO> findByUserId(Long userId, Instant fromDate, Instant toDate, int page, int size) {

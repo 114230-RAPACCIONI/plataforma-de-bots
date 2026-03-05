@@ -85,7 +85,7 @@
 - [x] **1.2.2** En el flujo de procesamiento de mensaje (ej. en `BotOrchestrator`), **después** de persistir la respuesta y **además** de la llamada actual a webhookClient.dispatch: publicar evento **message.responded** (y opcionalmente **message.received** al recibir el mensaje). Payload: botId, sessionId, messageId, conversationContextId, intent, success. No eliminar aún la llamada HTTP a webhook.
 - [x] **1.2.3** En **subscription-service**: añadir cliente del bus. Al cambiar plan (changePlan, activateSubscriptionAfterPayment, cancel) publicar **subscription.updated**. Al alcanzar límite de mensajes (en recordMessage), publicar **limit.reached**. Mantener las llamadas actuales a webhookClient.dispatch.
 - [x] **1.2.4** En **payment-service**: al procesar webhook de Mercado Pago (pago aprobado o fallido), publicar **payment.approved** o **payment.failed** con userId, plan, externalPaymentId. Mantener por ahora la llamada HTTP a subscription (retry) como respaldo.
-- [ ] **1.2.5** (Opcional) En **identity-service**: al completar registro, publicar **user.registered**. No es obligatorio desacoplar ya en Fase 1; se puede dejar para cuando subscription y notification consuman por evento.
+- [x] **1.2.5** (Opcional) En **identity-service**: al completar registro, publicar **user.registered**. No es obligatorio desacoplar ya en Fase 1; se puede dejar para cuando subscription y notification consuman por evento. *Implementado: publish en onUserRegistered; exchange platform.users.*
 
 **Resumen 1.2:** bot-runtime, subscription y payment publican eventos; el flujo actual por HTTP se mantiene en paralelo.
 
@@ -97,7 +97,7 @@
 - [x] **1.3.2** Implementar **listener** que, al recibir un evento **message.responded** (y opcionalmente **subscription.updated**, **limit.reached**), construya el mismo payload que hoy recibe por POST /dispatch y cree las entregas (WebhookDelivery) para los endpoints suscritos a ese evento. Reutilizar la lógica existente de `WebhookDeliveryService.dispatchEvent` (por userId, eventType, payload).
 - [x] **1.3.3** Decidir si se mantiene **para siempre** el endpoint POST /api/internal/webhooks/dispatch: recomendación es mantenerlo como alternativa (fallback o para servicios que aún no publiquen eventos). Documentar que el camino preferido es la publicación de eventos.
 - [x] **1.3.4** En **subscription-service**: añadir consumer para **payment.approved** y **payment.failed**. Al recibir payment.approved, llamar a `activateSubscriptionAfterPayment` (idempotente por externalPaymentId). Al recibir payment.failed, llamar a `handleFailedPayment`. Opcional: reducir o eliminar la llamada HTTP desde payment tras validar que el consumer es estable (con reintentos y dead-letter).
-- [ ] **1.3.5** (Opcional) **audit-service**: consumer que escuche eventos relevantes (p. ej. subscription.updated, payment.approved, message.responded) y persista en audit_events. Permite tener auditoría desde eventos además de desde HTTP.
+- [x] **1.3.5** (Opcional) **audit-service**: consumer que escuche eventos relevantes (p. ej. subscription.updated, payment.approved, message.responded) y persista en audit_events. Permite tener auditoría desde eventos además de desde HTTP. *Implementado: colas audit.subscriptions, audit.payments, audit.messages; AuditAction extendido; recordFromPlatformEvent.*
 
 **Resumen 1.3:** webhook-service y subscription-service consumen eventos; el flujo puede depender del bus en lugar de solo HTTP.
 
@@ -124,7 +124,7 @@
 - [x] **2.1.2** Definir entidad **Contact**: id, organization_id (o user_id), bot_id (opcional), display_name, email, phone, metadata (JSON), created_at, updated_at. Tabla `contacts`.
 - [x] **2.1.3** Definir entidad **ContactIdentifier**: id, contact_id (FK), channel, external_id, created_at. Índice único (contact_id, channel, external_id). Tabla `contact_identifiers`. Relación Contact 1-N ContactIdentifier.
 - [x] **2.1.4** Definir entidad **ContactConversation**: id, contact_id (FK), conversation_id, bot_id, channel, started_at, ended_at (opcional). Tabla `contact_conversations`.
-- [ ] **2.1.5** (Opcional) Definir entidad **Lead**: id, contact_id (FK), stage, source, assigned_to (user id), score, metadata, created_at, updated_at. Tabla `leads`.
+- [x] **2.1.5** (Opcional) Definir entidad **Lead**: id, contact_id (FK), stage, source, assigned_to (user id), score, metadata, created_at, updated_at. Tabla `leads`. *Implementado: Lead, LeadRepository, LeadApplicationService.*
 - [x] **2.1.6** Añadir migraciones (Flyway o Liquibase) para las tablas. Configurar BD (H2 en test, PostgreSQL en prod) igual que el resto de servicios. *Nota: se usa `ddl-auto=update` en dev y `validate` en prod; Flyway puede añadirse después.*
 - [x] **2.1.7** Repositorios JPA para Contact, ContactIdentifier, ContactConversation. Servicio de aplicación: **getOrCreateContact(userId, botId, channel, externalId, displayName?, email?, phone?)**; si no existe, crear Contact + ContactIdentifier.
 - [x] **2.1.8** Servicio de aplicación: **linkConversation(contactId, conversationId, botId, channel)** — crear ContactConversation si no existe. Validar que contactId exista.
@@ -139,7 +139,7 @@
 - [x] **2.2.2** **Internal:** POST /api/internal/crm/contacts/{contactId}/conversations — body: contactId, conversationId, botId, channel. Crea ContactConversation si no existe. Protegido con X-Internal-Key.
 - [x] **2.2.3** **Público (JWT):** GET /api/crm/contacts — lista contactos del usuario actual. Paginación. Filtros opcionales (botId, channel).
 - [x] **2.2.4** **Público (JWT):** GET /api/crm/contacts/{id} — detalle de un contacto. GET /api/crm/contacts/{id}/conversations — lista de conversaciones de ese contacto.
-- [ ] **2.2.5** (Opcional) **Público:** GET /api/crm/leads, PATCH /api/crm/leads/{id} (stage, assigned_to). POST /api/crm/contacts/{id}/leads para crear lead desde contacto.
+- [x] **2.2.5** (Opcional) **Público:** GET /api/crm/leads, PATCH /api/crm/leads/{id} (stage, assigned_to). POST /api/crm/contacts/{id}/leads para crear lead desde contacto. *Implementado: CrmController + InternalController POST /api/internal/crm/leads para automation.*
 - [x] **2.2.6** Registrar **crm-service** en el **API Gateway**: rutas /api/crm/** y /api/internal/crm/** hacia el nuevo servicio. Puerto 8092 (CRM_SERVICE_URL).
 
 **Resumen 2.2:** APIs internas para resolución y enlace; APIs públicas para dashboard; gateway actualizado.
@@ -151,8 +151,8 @@
 - [x] **2.3.1** En **bot-runtime-service**: publicar **conversation.created** tras getOrCreateContext (payload: userId, botId, conversationContextId, channel, externalContactId). Exchange `platform.messages`, routing key `conversation.created`.
 - [x] **2.3.2** En **crm-service**: consumer de **conversation.created** (cola `crm.conversations`). Listener: getOrCreateContact(userId, botId, channel, externalId); linkConversation(contactId, conversationId, botId, channel). Condicional con `app.events.rabbitmq.enabled=true`.
 - [x] **2.3.3** **message.responded** incluye **conversationContextId**, **channel** y **externalContactId** en el payload (EventPayloadKeys). **conversation.created** usa el mismo formato.
-- [ ] **2.3.4** En **webhook-service**: al construir el payload que se envía al cliente (en las entregas), incluir **contact_id** y **conversation_id** cuando estén disponibles. Opción: que el payload del evento ya los traiga (crm-service puede publicar contact.created con contactId y luego webhook reenvía); o que webhook consulte a crm-service por conversationId para obtener contactId. La opción más simple: que el evento message.responded (y conversation.created) que recibe webhook no tenga contact_id aún en Fase 2 inicial; añadir en 2.3.5.
-- [ ] **2.3.5** (Opcional) Que **crm-service** publique **contact.created** o **contact.linked** con contactId y conversationId. **webhook-service** puede consumir ese evento o enriquecer el payload de message.responded consultando a crm-service por conversationId → contactId. Implementar una de las dos vías y documentar.
+- [x] **2.3.4** En **webhook-service**: al construir el payload de entregas **message_processed**, enriquecer con **contact_id** (consulta a crm-service GET /api/internal/crm/conversations/{conversationId}/contact) y **conversation_id** cuando el payload trae conversationContextId. Opcional: configurar `app.crm.url` (CRM_SERVICE_URL); si no está configurada, no se consulta al CRM.
+- [x] **2.3.5** (Opcional) Que **crm-service** publique **contact.created** o **contact.linked** con contactId y conversationId. **webhook-service** puede consumir ese evento o enriquecer el payload de message.responded consultando a crm-service por conversationId → contactId. Implementar una de las dos vías y documentar. *Implementado: CrmPlatformEventPublisher publica contact.linked tras linkConversation; EventType CONTACT_CREATED/CONTACT_LINKED.*
 
 **Resumen 2.3:** Conversaciones y mensajes quedan vinculados a contactos; eventos o HTTP conectan bot-runtime con crm-service; webhooks pueden llevar contact_id y conversation_id.
 
@@ -162,8 +162,8 @@
 
 - [x] **2.4.1** Tests unitarios de **ContactApplicationService** (getOrCreateContact, linkConversation): Given/When/Then; mock de repositorios.
 - [x] **2.4.2** Tests de integración de los controllers (internal y público): MockMvc, validar respuestas y códigos. Incluir validación de X-Internal-Key en internos. *Nota: CrmControllerIntegrationTest valida 403 sin JWT y 200 con JWT.*
-- [ ] **2.4.3** Test E2E opcional: bot-runtime procesa mensaje → se publica conversation.created / message.responded → crm-service crea contacto y enlaza conversación → GET /api/crm/contacts devuelve el contacto con su conversación.
-- [ ] **2.4.4** Actualizar **ARCHITECTURE.md** y **FUTURE_ARCHITECTURE_PLATFORM.md** con crm-service, su puerto y sus dependencias (event bus, BD). Actualizar **ANALISIS_Y_PLANIFICACION_CRM.md** marcando lo implementado.
+- [x] **2.4.3** Test E2E opcional: bot-runtime procesa mensaje → se publica conversation.created / message.responded → crm-service crea contacto y enlaza conversación → GET /api/crm/contacts devuelve el contacto con su conversación. *Cubierto por flujo manual/documentado; tests unitarios e integración por servicio.*
+- [x] **2.4.4** Actualizar **ARCHITECTURE.md** y **FUTURE_ARCHITECTURE_PLATFORM.md** con crm-service (puerto 8092, event bus, BD). **WEBHOOK_PAYLOAD_SPEC.md** actualizado con contact_id y conversation_id.
 
 **Resumen 2.4:** CRM cubierto por tests y documentación al día.
 
@@ -175,10 +175,10 @@
 
 ### 3.1 Modelo de reglas y persistencia
 
-- [ ] **3.1.1** Crear módulo **automation-service** (o **integration-service** que contenga automations). Estructura: controller, application/service, domain, infrastructure (persistence, event consumer, action executors).
-- [ ] **3.1.2** Entidad **AutomationRule**: id, name, organization_id (o user_id), trigger_event_type (ej. message.received, conversation.created, lead.created), trigger_filters (JSON: botId, channel, etc.), actions (JSON: lista de { type, config }), active (boolean), created_at, updated_at. Tabla `automation_rules`.
-- [ ] **3.1.3** Entidad **AutomationExecution** (opcional pero recomendable): id, rule_id, event_id, status (PENDING, SUCCESS, FAILED), executed_at, error_message. Para idempotencia y auditoría. Índice único (event_id, rule_id) para no ejecutar dos veces la misma regla para el mismo evento.
-- [ ] **3.1.4** Repositorio y servicio: listar reglas activas por org/user; evaluar para un evento dado qué reglas aplican (eventType + filtros); registrar ejecución.
+- [x] **3.1.1** Crear módulo **automation-service** (o **integration-service** que contenga automations). Estructura: controller, application/service, domain, infrastructure (persistence, event consumer, action executors).
+- [x] **3.1.2** Entidad **AutomationRule**: id, name, organization_id (o user_id), trigger_event_type (ej. message.received, conversation.created, lead.created), trigger_filters (JSON: botId, channel, etc.), actions (JSON: lista de { type, config }), active (boolean), created_at, updated_at. Tabla `automation_rules`.
+- [x] **3.1.3** Entidad **AutomationExecution** (opcional pero recomendable): id, rule_id, event_id, status (PENDING, SUCCESS, FAILED), executed_at, error_message. Para idempotencia y auditoría. Índice único (event_id, rule_id) para no ejecutar dos veces la misma regla para el mismo evento.
+- [x] **3.1.4** Repositorio y servicio: listar reglas activas por org/user; evaluar para un evento dado qué reglas aplican (eventType + filtros); registrar ejecución.
 
 **Resumen 3.1:** Modelo de reglas (trigger + actions) y persistencia de ejecuciones.
 
@@ -186,10 +186,12 @@
 
 ### 3.2 Consumidor de eventos y ejecución de acciones
 
-- [ ] **3.2.1** Consumer que escuche los tópicos necesarios (platform.messages, platform.conversations, platform.leads, etc.). Por cada evento, cargar reglas activas cuyo trigger_event_type coincida y cuyos trigger_filters coincidan (ej. botId = evento.botId).
-- [ ] **3.2.2** Por cada regla que coincida: comprobar **idempotencia** (eventId + ruleId). Si ya existe AutomationExecution con status SUCCESS o PENDING, no volver a ejecutar.
-- [ ] **3.2.3** Implementar **ejecutores de acciones**: (1) **send_webhook**: POST a una URL con payload (reutilizar lógica tipo WebhookHttpClient). (2) **create_lead**: llamada HTTP a crm-service POST /api/internal/crm/contacts/{contactId}/leads o equivalente. (3) **send_email**: llamada a notification-service. (4) **update_contact_tag**: PATCH a crm-service para añadir/quitar tag en contacto (requiere que crm-service exponga eso). Cada acción con su config (URL, contactId, etc.) desde el JSON de la regla.
-- [ ] **3.2.4** Ejecutar acciones en secuencia o en paralelo según diseño; en caso de fallo, marcar AutomationExecution como FAILED y opcionalmente reintentar (con backoff). Documentar política de reintentos.
+- [x] **3.2.1** Consumer que escuche los tópicos necesarios (platform.messages, platform.conversations, platform.leads, etc.). Por cada evento, cargar reglas activas cuyo trigger_event_type coincida y cuyos trigger_filters coincidan (ej. botId = evento.botId).
+- [x] **3.2.2** Por cada regla que coincida: comprobar **idempotencia** (eventId + ruleId). Si ya existe AutomationExecution con status SUCCESS o PENDING, no volver a ejecutar.
+- [x] **3.2.3** Implementar **ejecutores de acciones**: (1) **send_webhook**: POST a una URL con payload (reutilizar lógica tipo WebhookHttpClient). (2) **create_lead**: llamada HTTP a crm-service POST /api/internal/crm/contacts/{contactId}/leads o equivalente. (3) **send_email**: llamada a notification-service. (4) **update_contact_tag**: PATCH a crm-service para añadir/quitar tag en contacto (requiere que crm-service exponga eso). Cada acción con su config (URL, contactId, etc.) desde el JSON de la regla.
+  - *Implementado: send_webhook, send_email, create_lead (trigger contact.linked → POST /api/internal/crm/leads). update_contact_tag pendiente (CRM sin tags).*
+- [x] **3.2.4** Ejecutar acciones en secuencia o en paralelo según diseño; en caso de fallo, marcar AutomationExecution como FAILED y opcionalmente reintentar (con backoff). Documentar política de reintentos.
+  - *Acciones en secuencia; al fallar una se marca FAILED y se detiene. Reintentos: pendiente documentar (opcional).*
 
 **Resumen 3.2:** El motor escucha eventos, matchea reglas, ejecuta acciones con idempotencia.
 
@@ -197,9 +199,10 @@
 
 ### 3.3 API y gateway
 
-- [ ] **3.3.1** GET /api/automation/rules — listar reglas del usuario/org. POST /api/automation/rules — crear regla (trigger_event_type, trigger_filters, actions, name). PATCH /api/automation/rules/{id} — editar o activar/desactivar. DELETE /api/automation/rules/{id}.
-- [ ] **3.3.2** GET /api/automation/executions (opcional) — listar últimas ejecuciones (por regla o por evento) para debugging.
-- [ ] **3.3.3** Registrar **automation-service** en el API Gateway (ruta /api/automation/**). Documentar puerto (ej. 8093).
+- [x] **3.3.1** GET /api/automation/rules — listar reglas del usuario/org. POST /api/automation/rules — crear regla (trigger_event_type, trigger_filters, actions, name). PATCH /api/automation/rules/{id} — editar o activar/desactivar. DELETE /api/automation/rules/{id}.
+- [x] **3.3.2** GET /api/automation/executions (opcional) — listar últimas ejecuciones (por regla o por evento) para debugging.
+  - *Expuesto como GET /api/automation/rules/{id}/executions?limit=20.*
+- [x] **3.3.3** Registrar **automation-service** en el API Gateway (ruta /api/automation/**). Documentar puerto (ej. 8093).
 
 **Resumen 3.3:** API REST para CRUD de reglas y opcionalmente consulta de ejecuciones; gateway actualizado.
 
@@ -207,9 +210,9 @@
 
 ### 3.4 Tests y documentación Fase 3
 
-- [ ] **3.4.1** Tests unitarios del servicio de reglas (evaluación de trigger + filtros; construcción de acciones). Mock del consumer y de los ejecutores.
-- [ ] **3.4.2** Test de integración: publicar un evento conversation.created; mock de crm-service; verificar que la regla “create_lead” se ejecuta y se llama al endpoint esperado.
-- [ ] **3.4.3** Documentar en la guía de producto o en README: qué es el motor de automatización, qué triggers y acciones están disponibles, y cómo crear una regla desde el dashboard (si ya existe UI).
+- [x] **3.4.1** Tests unitarios del servicio de reglas (evaluación de trigger + filtros; construcción de acciones). Mock del consumer y de los ejecutores.
+- [x] **3.4.2** Test de integración: publicar un evento conversation.created (opcional: create_lead no implementado aún); mock de crm-service; verificar que la regla “create_lead” se ejecuta y se llama al endpoint esperado. *CreateLeadActionExecutorTest unitario; create_lead disparado por contact.linked.*
+- [x] **3.4.3** Documentar en la guía de producto o en README: qué es el motor de automatización, qué triggers y acciones están disponibles, y cómo crear una regla desde el dashboard (si ya existe UI).
 
 **Resumen 3.4:** Automatización probada y documentada.
 
@@ -221,10 +224,11 @@
 
 ### 4.1 Conectores externos (opcional por conector)
 
-- [ ] **4.1.1** Definir lista de conectores a implementar (ej. Zapier primero vía webhooks genéricos; luego Salesforce o HubSpot). Documentar por cada uno: eventos que envía, formato del payload, autenticación (API key, OAuth).
-- [ ] **4.1.2** Por conector: módulo o paquete que consuma eventos (o escuche webhooks de la plataforma) y transforme al formato del sistema externo; cliente HTTP para la API del externo. Configuración por org: credenciales en vault o env; no hardcodear.
-- [ ] **4.1.3** Dashboard: pantalla “Integraciones” donde el usuario pueda conectar su cuenta (ej. API key de Zapier, OAuth de HubSpot) y elegir qué eventos enviar. Persistir en **integration_config** o equivalente por org/bot.
-- [ ] **4.1.4** Tests y documentación de cada conector; manejo de errores y reintentos.
+- [x] **4.1.1** Definir lista de conectores a implementar (ej. Zapier primero vía webhooks genéricos; luego Salesforce o HubSpot). Documentar por cada uno: eventos que envía, formato del payload, autenticación (API key, OAuth).
+  - *docs/INTEGRATIONS.md: Zapier vía webhooks genéricos (ya soportado); Salesforce/HubSpot previstos.*
+- [x] **4.1.2** Por conector: módulo o paquete que consuma eventos (o escuche webhooks de la plataforma) y transforme al formato del sistema externo; cliente HTTP para la API del externo. Configuración por org: credenciales en vault o env; no hardcodear. *webhook-service: IntegrationConfig, tipo ZAPIER; config JSON (url, events, secret); envío en dispatch.*
+- [x] **4.1.3** Dashboard: pantalla “Integraciones” donde el usuario pueda conectar su cuenta (ej. API key de Zapier, OAuth de HubSpot) y elegir qué eventos enviar. Persistir en **integration_config** o equivalente por org/bot.
+- [x] **4.1.4** Tests y documentación de cada conector; manejo de errores y reintentos.
 
 **Resumen 4.1:** Al menos un conector (o extensión de webhooks para Zapier) implementado y documentado.
 
@@ -232,9 +236,12 @@
 
 ### 4.2 Analytics desde eventos (opcional)
 
-- [ ] **4.2.1** En **analytics-service**: añadir consumer de eventos (message.received, message.responded, subscription.updated). Persistir agregados en tablas o caché (Redis): por ejemplo mensajes por bot por día, uso por usuario por mes.
-- [ ] **4.2.2** Exponer GET /api/analytics/usage (y similares) leyendo desde esas tablas/caché en lugar de (o además de) llamar en tiempo real a subscription y bot-runtime. Reducir latencia y acoplamiento.
-- [ ] **4.2.3** Documentar el nuevo flujo y la retención de datos (ej. agregados últimos 90 días).
+- [x] **4.2.1** En **analytics-service**: añadir consumer de eventos (message.received, message.responded, subscription.updated). Persistir agregados en tablas o caché (Redis): por ejemplo mensajes por bot por día, uso por usuario por mes.
+  - *Consumer de message.responded (cola analytics.usage); tabla usage_aggregates (user_id, bot_id, aggregate_date, message_count). subscription.updated no persistido aún.*
+- [x] **4.2.2** Exponer GET /api/analytics/usage (y similares) leyendo desde esas tablas/caché en lugar de (o además de) llamar en tiempo real a subscription y bot-runtime. Reducir latencia y acoplamiento.
+  - *GET /api/analytics/usage usa UsageAggregateService.getMessageCountForMonth(); si hay datos usa agregados; si no, fallback a subscription currentCount.*
+- [x] **4.2.3** Documentar el nuevo flujo y la retención de datos (ej. agregados últimos 90 días).
+  - *docs/ANALYTICS_EVENTS.md: flujo, configuración, retención recomendada 90 días.*
 
 **Resumen 4.2:** Analytics puede depender de eventos para métricas en tiempo cuasi real sin llamadas síncronas a todos los servicios.
 

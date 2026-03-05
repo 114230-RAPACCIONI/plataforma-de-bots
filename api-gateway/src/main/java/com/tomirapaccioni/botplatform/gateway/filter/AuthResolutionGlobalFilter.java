@@ -25,13 +25,16 @@ public class AuthResolutionGlobalFilter implements GlobalFilter, Ordered {
     private final ApiKeyValidationClient apiKeyValidationClient;
     private final String internalKey;
     private final String apiKeyServiceUrl;
+    private final String corsAllowedOrigins;
 
     public AuthResolutionGlobalFilter(ApiKeyValidationClient apiKeyValidationClient,
                                       @Value("${app.internal-key:}") String internalKey,
-                                      @Value("${app.api-key-service-url:http://localhost:8085}") String apiKeyServiceUrl) {
+                                      @Value("${app.api-key-service-url:http://localhost:8085}") String apiKeyServiceUrl,
+                                      @Value("${CORS_ALLOWED_ORIGINS:http://localhost:4200,http://localhost:3000,http://localhost:5173,http://127.0.0.1:4200}") String corsAllowedOrigins) {
         this.apiKeyValidationClient = apiKeyValidationClient;
         this.internalKey = internalKey != null ? internalKey : "";
         this.apiKeyServiceUrl = apiKeyServiceUrl != null ? apiKeyServiceUrl.trim().replaceAll("/$", "") : "";
+        this.corsAllowedOrigins = corsAllowedOrigins != null ? corsAllowedOrigins : "";
     }
 
     @Override
@@ -55,7 +58,7 @@ public class AuthResolutionGlobalFilter implements GlobalFilter, Ordered {
                 .flatMap(result -> chain.filter(mutateRequestWithAuthHeaders(exchange, result)))
                 .onErrorResume(e -> {
                     log.debug("API Key validation failed: {}", e.getMessage());
-                    return GatewayResponseUtils.writeJsonError(exchange, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Invalid or expired API Key");
+                    return GatewayResponseUtils.writeJsonErrorWithCors(exchange, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Invalid or expired API Key", corsAllowedOrigins);
                 });
     }
 

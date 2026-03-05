@@ -39,7 +39,7 @@ class AuthResolutionGlobalFilterTest {
 
     @BeforeEach
     void setUp() {
-        filter = new AuthResolutionGlobalFilter(apiKeyValidationClient, "internal-secret", "http://localhost:8085");
+        filter = new AuthResolutionGlobalFilter(apiKeyValidationClient, "internal-secret", "http://localhost:8085", "http://localhost:4200");
         lenient().when(chain.filter(any(ServerWebExchange.class))).thenAnswer(inv -> {
             capturedExchange.set(inv.getArgument(0));
             return Mono.empty();
@@ -65,7 +65,7 @@ class AuthResolutionGlobalFilterTest {
         @Test
         @DisplayName("sin internal key configurado no añade cabecera")
         void whenNoInternalKey_doesNotAddHeader() {
-            AuthResolutionGlobalFilter noKeyFilter = new AuthResolutionGlobalFilter(apiKeyValidationClient, "", "http://localhost:8085");
+            AuthResolutionGlobalFilter noKeyFilter = new AuthResolutionGlobalFilter(apiKeyValidationClient, "", "http://localhost:8085", "");
             ServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/other"));
 
             noKeyFilter.filter(exchange, chain).block();
@@ -98,7 +98,7 @@ class AuthResolutionGlobalFilterTest {
         @Test
         @DisplayName("cuando api-key-service URL no configurado continúa solo con internal key")
         void whenApiKeyServiceUrlNotConfigured_continuesWithInternalKeyOnly() {
-            AuthResolutionGlobalFilter noUrlFilter = new AuthResolutionGlobalFilter(apiKeyValidationClient, "key", "");
+            AuthResolutionGlobalFilter noUrlFilter = new AuthResolutionGlobalFilter(apiKeyValidationClient, "key", "", "");
             ServerWebExchange exchange = MockServerWebExchange.from(
                     MockServerHttpRequest.get("/api/bot/message").header("X-API-Key", "some-key").build());
 

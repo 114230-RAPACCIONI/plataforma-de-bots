@@ -2,12 +2,11 @@ package com.tomirapaccioni.botplatform.identity.controller;
 
 import com.tomirapaccioni.botplatform.identity.application.dto.OnUserRegisteredRequestDTO;
 import com.tomirapaccioni.botplatform.identity.application.service.OrganizationService;
+import com.tomirapaccioni.botplatform.identity.application.service.PostRegistrationService;
 import com.tomirapaccioni.botplatform.identity.application.service.UserService;
 import com.tomirapaccioni.botplatform.identity.domain.OrganizationRole;
 import com.tomirapaccioni.botplatform.identity.domain.OrganizationRoleUtils;
 import com.tomirapaccioni.botplatform.identity.domain.User;
-import com.tomirapaccioni.botplatform.identity.infrastructure.integration.NotificationServiceClient;
-import com.tomirapaccioni.botplatform.identity.infrastructure.integration.SubscriptionServiceClient;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -38,15 +37,11 @@ public class InternalController {
 
     private final UserService userService;
     private final OrganizationService organizationService;
-    private final SubscriptionServiceClient subscriptionClient;
-    private final NotificationServiceClient notificationClient;
+    private final PostRegistrationService postRegistrationService;
     private final Environment environment;
 
     @Value("${app.internal.key:}")
     private String internalKey;
-
-    @Value("${app.verification.base-url:http://localhost:8080}")
-    private String verificationBaseUrl;
 
     /**
      * Post-registro: el frontend llama con JWT tras registrar. Crea suscripción inicial y envía email de verificación.
@@ -65,18 +60,7 @@ public class InternalController {
         }
 
         try {
-            if (subscriptionClient.isConfigured()) {
-                subscriptionClient.createInitialSubscription(body.getUserId());
-            } else {
-                log.warn("subscription-service no configurada; no se crea suscripción inicial");
-            }
-            String verificationUrl = verificationBaseUrl.trim().replaceAll("/$", "") + "/api/auth/verify-email?token=" + body.getVerificationToken();
-            if (notificationClient.isConfigured()) {
-                notificationClient.sendVerificationEmail(body.getEmail(), body.getName(), verificationUrl);
-            } else {
-                log.warn("notification-service no configurada; no se envía email de verificación");
-            }
-            log.info("Post-registro completado para usuario {}: suscripción y email de verificación", body.getUserId());
+            postRegistrationService.completePostRegistration(body);
             return ResponseEntity.ok(Map.of("status", "ok", "message", "Suscripción creada y email enviado"));
         } catch (Exception e) {
             log.error("Error en on-user-registered para usuario {}: {}", body.getUserId(), e.getMessage(), e);

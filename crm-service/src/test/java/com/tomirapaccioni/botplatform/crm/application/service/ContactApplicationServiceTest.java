@@ -3,6 +3,7 @@ package com.tomirapaccioni.botplatform.crm.application.service;
 import com.tomirapaccioni.botplatform.crm.application.dto.ContactResponse;
 import com.tomirapaccioni.botplatform.crm.application.dto.LinkConversationRequest;
 import com.tomirapaccioni.botplatform.crm.application.dto.ResolveContactRequest;
+import com.tomirapaccioni.botplatform.crm.application.port.ContactLinkedEventPublisher;
 import com.tomirapaccioni.botplatform.crm.domain.Contact;
 import com.tomirapaccioni.botplatform.crm.domain.ContactConversation;
 import com.tomirapaccioni.botplatform.crm.domain.ContactIdentifier;
@@ -37,12 +38,14 @@ class ContactApplicationServiceTest {
     private ContactIdentifierRepository contactIdentifierRepository;
     @Mock
     private ContactConversationRepository contactConversationRepository;
+    @Mock
+    private ContactLinkedEventPublisher contactLinkedEventPublisher;
 
     private ContactApplicationService service;
 
     @BeforeEach
     void setUp() {
-        service = new ContactApplicationService(contactRepository, contactIdentifierRepository, contactConversationRepository);
+        service = new ContactApplicationService(contactRepository, contactIdentifierRepository, contactConversationRepository, contactLinkedEventPublisher);
     }
 
     @Nested
@@ -168,6 +171,7 @@ class ContactApplicationServiceTest {
             assertThat(captor.getValue().getConversationId()).isEqualTo("conv-789");
             assertThat(captor.getValue().getBotId()).isEqualTo("bot-1");
             assertThat(captor.getValue().getChannel()).isEqualTo("api");
+            verify(contactLinkedEventPublisher).publishContactLinked(10L, 1L, "conv-789");
         }
 
         @Test
@@ -187,6 +191,7 @@ class ContactApplicationServiceTest {
             service.linkConversation(request);
 
             verify(contactConversationRepository, never()).save(any(ContactConversation.class));
+            verify(contactLinkedEventPublisher, never()).publishContactLinked(any(), any(), any());
         }
 
         @Test
