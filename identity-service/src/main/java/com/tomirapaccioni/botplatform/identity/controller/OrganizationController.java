@@ -2,9 +2,7 @@ package com.tomirapaccioni.botplatform.identity.controller;
 
 import com.tomirapaccioni.botplatform.identity.application.dto.*;
 import com.tomirapaccioni.botplatform.identity.application.service.OrganizationService;
-import com.tomirapaccioni.botplatform.identity.application.service.UserService;
 import com.tomirapaccioni.botplatform.identity.domain.Organization;
-import com.tomirapaccioni.botplatform.identity.domain.OrganizationMember;
 import com.tomirapaccioni.botplatform.identity.domain.OrganizationRole;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -26,7 +24,6 @@ import java.util.Optional;
 public class OrganizationController {
 
     private final OrganizationService organizationService;
-    private final UserService userService;
 
     private Long currentUserId(Authentication auth) {
         if (auth == null || auth.getPrincipal() == null) return null;
@@ -75,20 +72,7 @@ public class OrganizationController {
         if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         if (!organizationService.hasRoleAtLeast(id, userId, OrganizationRole.VIEWER))
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        List<OrganizationMember> members = organizationService.getMembers(id);
-        List<OrganizationMemberDTO> dtos = members.stream().map(m -> {
-            OrganizationMemberDTO dto = new OrganizationMemberDTO();
-            dto.setId(m.getId());
-            dto.setOrganizationId(m.getOrganizationId());
-            dto.setUserId(m.getUserId());
-            dto.setRole(m.getRole());
-            dto.setJoinedAt(m.getJoinedAt());
-            userService.findById(m.getUserId()).ifPresent(u -> {
-                dto.setUserEmail(u.getEmail());
-                dto.setUserName(u.getName());
-            });
-            return dto;
-        }).toList();
+        List<OrganizationMemberDTO> dtos = organizationService.getMemberDTOs(id);
         return ResponseEntity.ok(dtos);
     }
 
@@ -98,17 +82,7 @@ public class OrganizationController {
         Long userId = currentUserId(auth);
         if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         try {
-            OrganizationMember member = organizationService.addMember(id, userId, request.getEmailOrUserId(), request.getRole());
-            OrganizationMemberDTO dto = new OrganizationMemberDTO();
-            dto.setId(member.getId());
-            dto.setOrganizationId(member.getOrganizationId());
-            dto.setUserId(member.getUserId());
-            dto.setRole(member.getRole());
-            dto.setJoinedAt(member.getJoinedAt());
-            userService.findById(member.getUserId()).ifPresent(u -> {
-                dto.setUserEmail(u.getEmail());
-                dto.setUserName(u.getName());
-            });
+            OrganizationMemberDTO dto = organizationService.addMemberAndReturnDTO(id, userId, request.getEmailOrUserId(), request.getRole());
             return ResponseEntity.status(HttpStatus.CREATED).body(dto);
         } catch (SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));

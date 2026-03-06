@@ -1,5 +1,6 @@
 package com.tomirapaccioni.botplatform.runtime.domain.subscription;
 
+import com.tomirapaccioni.botplatform.contracts.SubscriptionPlan;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

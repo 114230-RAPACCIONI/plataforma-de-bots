@@ -1,6 +1,6 @@
 package com.tomirapaccioni.botplatform.webhook.config;
 
-import com.tomirapaccioni.botplatform.webhook.infrastructure.security.JwtAuthenticationFilter;
+import com.tomirapaccioni.botplatform.webhook.config.security.JwtAuthenticationFilter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

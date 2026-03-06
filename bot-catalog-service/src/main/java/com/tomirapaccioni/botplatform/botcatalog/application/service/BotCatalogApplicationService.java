@@ -103,6 +103,17 @@ public class BotCatalogApplicationService {
     @Transactional
     public Bot createBotForUser(Long userId, String botId, String name, BotType type,
                                 String description, Boolean active, BotConfig config, Long organizationId) {
+        validateCreateBotRequest(userId, botId, organizationId);
+        if (config == null) {
+            config = BotConfig.builder().build();
+        }
+        Bot bot = buildBotEntity(botId, name, type, description, active, config, userId, organizationId);
+        Bot saved = botRepository.save(bot);
+        auditClient.record(userId, "create_bot", "bot", botId, name);
+        return saved;
+    }
+
+    void validateCreateBotRequest(Long userId, String botId, Long organizationId) {
         if (botId == null || botId.isBlank()) {
             throw new IllegalArgumentException("El ID del bot es requerido");
         }
@@ -117,10 +128,11 @@ public class BotCatalogApplicationService {
         if (botRepository.existsById(botId)) {
             throw new IllegalArgumentException("Ya existe un bot con ID: " + botId);
         }
-        if (config == null) {
-            config = BotConfig.builder().build();
-        }
-        Bot bot = Bot.builder()
+    }
+
+    Bot buildBotEntity(String botId, String name, BotType type, String description, Boolean active,
+                      BotConfig config, Long userId, Long organizationId) {
+        return Bot.builder()
                 .id(botId)
                 .name(name)
                 .type(type)
@@ -130,9 +142,6 @@ public class BotCatalogApplicationService {
                 .userId(userId)
                 .organizationId(organizationId)
                 .build();
-        Bot saved = botRepository.save(bot);
-        auditClient.record(userId, "create_bot", "bot", botId, name);
-        return saved;
     }
 
     @Transactional
@@ -176,10 +185,7 @@ public class BotCatalogApplicationService {
         if (opt.isEmpty() || !canEditBot(opt.get(), userId)) return Optional.empty();
         Bot bot = opt.get();
         BotConfig config = bot.getConfig() != null ? bot.getConfig() : BotConfig.builder().build();
-        int nextVersion = botVersionRepository.findByBotIdOrderByVersionNumberDesc(botId).stream()
-                .mapToInt(BotVersion::getVersionNumber)
-                .max()
-                .orElse(0) + 1;
+        int nextVersion = computeNextVersionNumber(botId);
         BotVersion version = BotVersion.fromConfig(botId, nextVersion, BotVersionStatus.PUBLISHED, config);
         version = botVersionRepository.save(version);
         bot.setPublishedVersionId(version.getId());
@@ -208,5 +214,12 @@ public class BotCatalogApplicationService {
         log.info("Bot published version set: botId={} versionId={}", botId, versionId);
         webhookClient.dispatch(userId, "bot_version_rollback", Map.of("botId", botId, "versionId", versionId));
         return true;
+    }
+
+    int computeNextVersionNumber(String botId) {
+        return botVersionRepository.findByBotIdOrderByVersionNumberDesc(botId).stream()
+                .mapToInt(BotVersion::getVersionNumber)
+                .max()
+                .orElse(0) + 1;
     }
 }

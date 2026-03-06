@@ -17,6 +17,9 @@ public interface ConversationContextRepository extends JpaRepository<Conversatio
     @EntityGraph(attributePaths = "messages")
     Optional<ConversationContext> findBySessionId(String sessionId);
 
+    @EntityGraph(attributePaths = "messages")
+    Optional<ConversationContext> findBySessionIdAndUserId(String sessionId, String userId);
+
     List<ConversationContext> findByUserId(String userId);
 
     @EntityGraph(attributePaths = "messages")

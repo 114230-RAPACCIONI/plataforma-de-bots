@@ -3,7 +3,7 @@ package com.tomirapaccioni.botplatform.runtime.controller;
 import com.tomirapaccioni.botplatform.runtime.application.dto.BotRequestDTO;
 import com.tomirapaccioni.botplatform.runtime.application.dto.BotResponseDTO;
 import com.tomirapaccioni.botplatform.runtime.application.orchestrator.BotOrchestrator;
-import com.tomirapaccioni.botplatform.runtime.infrastructure.security.SecurityUtils;
+import com.tomirapaccioni.botplatform.runtime.application.port.SecurityContextProvider;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,10 +24,11 @@ import java.util.Map;
 public class BotMessageController {
 
     private final BotOrchestrator botOrchestrator;
+    private final SecurityContextProvider securityContextProvider;
 
     @PostMapping("/message")
     public ResponseEntity<BotResponseDTO> processMessage(@Valid @RequestBody BotRequestDTO request) {
-        if (SecurityUtils.getCurrentUserId() == null) {
+        if (securityContextProvider.getCurrentUserId() == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         log.info("Procesando mensaje para bot: {}, usuario: {}", request.getBotId(), request.getUserId());

@@ -1,5 +1,6 @@
 package com.tomirapaccioni.botplatform.subscription.domain;
 
+import com.tomirapaccioni.botplatform.contracts.SubscriptionPlan;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

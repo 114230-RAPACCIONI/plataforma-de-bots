@@ -1,11 +1,11 @@
 package com.tomirapaccioni.botplatform.subscription.controller;
 
 import com.tomirapaccioni.botplatform.subscription.application.service.SubscriptionApplicationService;
+import com.tomirapaccioni.botplatform.subscription.config.InternalKeyValidator;
+import com.tomirapaccioni.botplatform.subscription.controller.support.InternalPayloadParser;
 import com.tomirapaccioni.botplatform.subscription.domain.Subscription;
-import com.tomirapaccioni.botplatform.subscription.domain.SubscriptionPlan;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -19,25 +19,18 @@ import java.util.Map;
 public class InternalController {
 
     private final SubscriptionApplicationService service;
-
-    @Value("${app.internal.key:}")
-    private String internalKey;
+    private final InternalKeyValidator internalKeyValidator;
 
     @PostMapping("/on-payment-approved")
     public ResponseEntity<?> onPaymentApproved(
             @RequestBody Map<String, Object> body,
             @RequestHeader(value = "X-Internal-Key", required = false) String key) {
-        if (!isValidKey(key)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid X-Internal-Key"));
-        Object userIdObj = body.get("userId");
-        Object planObj = body.get("plan");
-        Object externalIdObj = body.get("externalPaymentId");
-        if (userIdObj == null || planObj == null) return ResponseEntity.badRequest().body(Map.of("error", "userId and plan required"));
+        if (!internalKeyValidator.isValid(key)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid or missing X-Internal-Key"));
+        InternalPayloadParser.PaymentApprovedPayload payload = InternalPayloadParser.parsePaymentApproved(body);
+        if (payload == null) return ResponseEntity.badRequest().body(Map.of("error", "userId and plan required"));
         try {
-            Long userId = userIdObj instanceof Number ? ((Number) userIdObj).longValue() : Long.parseLong(userIdObj.toString());
-            SubscriptionPlan plan = SubscriptionPlan.valueOf(planObj.toString());
-            String externalId = externalIdObj != null ? externalIdObj.toString() : null;
-            Subscription sub = service.activateSubscriptionAfterPayment(userId, plan, externalId);
-            log.info("Suscripción activada: userId={}, plan={}", userId, plan);
+            Subscription sub = service.activateSubscriptionAfterPayment(payload.getUserId(), payload.getPlan(), payload.getExternalPaymentId());
+            log.info("Suscripción activada: userId={}, plan={}", payload.getUserId(), payload.getPlan());
             return ResponseEntity.ok(Map.of("status", "ok", "subscriptionId", sub.getId()));
         } catch (Exception e) {
             log.error("Error on-payment-approved: {}", e.getMessage(), e);
@@ -49,15 +42,12 @@ public class InternalController {
     public ResponseEntity<?> onPaymentFailed(
             @RequestBody Map<String, Object> body,
             @RequestHeader(value = "X-Internal-Key", required = false) String key) {
-        if (!isValidKey(key)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid X-Internal-Key"));
-        Object userIdObj = body.get("userId");
-        Object externalIdObj = body.get("externalPaymentId");
-        if (userIdObj == null) return ResponseEntity.badRequest().body(Map.of("error", "userId required"));
+        if (!internalKeyValidator.isValid(key)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid or missing X-Internal-Key"));
+        InternalPayloadParser.UserIdPayload payload = InternalPayloadParser.parsePaymentFailed(body);
+        if (payload == null) return ResponseEntity.badRequest().body(Map.of("error", "userId required"));
         try {
-            Long userId = userIdObj instanceof Number ? ((Number) userIdObj).longValue() : Long.parseLong(userIdObj.toString());
-            String externalId = externalIdObj != null ? externalIdObj.toString() : null;
-            service.handleFailedPayment(userId, externalId);
-            log.info("Pago fallido procesado: userId={}", userId);
+            service.handleFailedPayment(payload.getUserId(), payload.getExternalPaymentId());
+            log.info("Pago fallido procesado: userId={}", payload.getUserId());
             return ResponseEntity.ok(Map.of("status", "ok"));
         } catch (Exception e) {
             log.error("Error on-payment-failed: {}", e.getMessage(), e);
@@ -69,11 +59,10 @@ public class InternalController {
     public ResponseEntity<?> createInitial(
             @RequestBody Map<String, Object> body,
             @RequestHeader(value = "X-Internal-Key", required = false) String key) {
-        if (!isValidKey(key)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid X-Internal-Key"));
-        Object userIdObj = body.get("userId");
-        if (userIdObj == null) return ResponseEntity.badRequest().body(Map.of("error", "userId required"));
+        if (!internalKeyValidator.isValid(key)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid or missing X-Internal-Key"));
+        Long userId = InternalPayloadParser.parseCreateInitial(body);
+        if (userId == null) return ResponseEntity.badRequest().body(Map.of("error", "userId required"));
         try {
-            Long userId = userIdObj instanceof Number ? ((Number) userIdObj).longValue() : Long.parseLong(userIdObj.toString());
             Subscription sub = service.createInitialSubscription(userId);
             log.info("Suscripción inicial creada: userId={}", userId);
             return ResponseEntity.ok(Map.of("status", "ok", "subscriptionId", sub.getId()));
@@ -83,8 +72,4 @@ public class InternalController {
         }
     }
 
-    private boolean isValidKey(String key) {
-        if (internalKey == null || internalKey.isBlank()) return true;
-        return key != null && key.equals(internalKey);
-    }
 }

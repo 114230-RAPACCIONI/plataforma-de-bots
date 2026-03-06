@@ -3,7 +3,7 @@ package com.tomirapaccioni.botplatform.payment.infrastructure.mercadopago;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tomirapaccioni.botplatform.payment.application.dto.TransactionDTO;
 import com.tomirapaccioni.botplatform.payment.config.MercadoPagoProperties;
-import com.tomirapaccioni.botplatform.payment.domain.SubscriptionPlan;
+import com.tomirapaccioni.botplatform.contracts.SubscriptionPlan;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpEntity;
@@ -70,9 +70,8 @@ public class MercadoPagoClient {
                 "back_url", (backUrl == null || backUrl.isEmpty()) ? (frontendBaseUrl + "/subscription") : backUrl
         );
 
-        HttpHeaders headers = new HttpHeaders();
+        HttpHeaders headers = createAuthHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setBearerAuth(properties.getAccessToken().trim());
 
         try {
             String json = objectMapper.writeValueAsString(body);
@@ -97,8 +96,7 @@ public class MercadoPagoClient {
     public String getPreapprovalExternalReference(String preapprovalId) {
         if (!isConfigured() || preapprovalId == null || preapprovalId.isBlank()) return null;
         try {
-            HttpHeaders headers = new HttpHeaders();
-            headers.setBearerAuth(properties.getAccessToken().trim());
+            HttpHeaders headers = createAuthHeaders();
             String url = String.format(MP_PREAPPROVAL_GET, preapprovalId);
             ResponseEntity<Map> resp = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(headers), Map.class);
             if (resp.getStatusCode().is2xxSuccessful() && resp.getBody() != null) {
@@ -114,8 +112,7 @@ public class MercadoPagoClient {
     public TransactionDTO getPaymentStatus(String paymentId) {
         if (!isConfigured() || paymentId == null || paymentId.isBlank()) return null;
         try {
-            HttpHeaders headers = new HttpHeaders();
-            headers.setBearerAuth(properties.getAccessToken().trim());
+            HttpHeaders headers = createAuthHeaders();
             String url = String.format(MP_PAYMENT_GET, paymentId);
             ResponseEntity<Map> resp = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(headers), Map.class);
             if (!resp.getStatusCode().is2xxSuccessful() || resp.getBody() == null) return null;
@@ -140,8 +137,7 @@ public class MercadoPagoClient {
     public Map<String, Object> getPaymentMetadata(String paymentId) {
         if (!isConfigured() || paymentId == null || paymentId.isBlank()) return null;
         try {
-            HttpHeaders headers = new HttpHeaders();
-            headers.setBearerAuth(properties.getAccessToken().trim());
+            HttpHeaders headers = createAuthHeaders();
             String url = String.format(MP_PAYMENT_GET, paymentId);
             ResponseEntity<Map> resp = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(headers), Map.class);
             if (resp.getStatusCode().is2xxSuccessful() && resp.getBody() != null) {
@@ -151,6 +147,12 @@ public class MercadoPagoClient {
             log.warn("Error obteniendo metadata pago {}: {}", paymentId, e.getMessage());
         }
         return null;
+    }
+
+    private HttpHeaders createAuthHeaders() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(properties.getAccessToken().trim());
+        return headers;
     }
 
     private static String mapStatus(String mpStatus) {

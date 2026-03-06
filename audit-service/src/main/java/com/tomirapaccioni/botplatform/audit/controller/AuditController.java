@@ -3,7 +3,8 @@ package com.tomirapaccioni.botplatform.audit.controller;
 import com.tomirapaccioni.botplatform.audit.application.dto.AuditEventResponseDTO;
 import com.tomirapaccioni.botplatform.audit.application.dto.ExportResultDTO;
 import com.tomirapaccioni.botplatform.audit.application.service.AuditService;
-import com.tomirapaccioni.botplatform.audit.infrastructure.security.SecurityUtils;
+import com.tomirapaccioni.botplatform.audit.application.service.DateRangeService;
+import com.tomirapaccioni.botplatform.audit.config.CurrentUserProvider;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -16,7 +17,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 
 /**
  * GET /api/audit — Lista eventos de auditoría del usuario autenticado.
@@ -29,6 +29,8 @@ import java.time.ZoneOffset;
 public class AuditController {
 
     private final AuditService auditService;
+    private final CurrentUserProvider currentUserProvider;
+    private final DateRangeService dateRangeService;
 
     @Value("${app.audit.default-page-size:50}")
     private int defaultPageSize;
@@ -40,15 +42,15 @@ public class AuditController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(required = false) Integer size) {
-        Long userId = SecurityUtils.getCurrentUserId();
-        if (userId == null) {
-            return ResponseEntity.status(401).build();
-        }
-        Instant from = fromDate != null ? fromDate.atStartOfDay(ZoneOffset.UTC).toInstant() : null;
-        Instant to = toDate != null ? toDate.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant() : null;
-        int pageSize = size != null ? size : defaultPageSize;
-        Page<AuditEventResponseDTO> events = auditService.findByUserId(userId, from, to, page, pageSize);
-        return ResponseEntity.ok(events);
+        return currentUserProvider.getCurrentUserId()
+                .map(userId -> {
+                    Instant from = dateRangeService.toStartOfDayUtc(fromDate);
+                    Instant to = dateRangeService.toEndOfDayUtc(toDate);
+                    int pageSize = size != null ? size : defaultPageSize;
+                    Page<AuditEventResponseDTO> events = auditService.findByUserId(userId, from, to, page, pageSize);
+                    return ResponseEntity.ok(events);
+                })
+                .orElse(ResponseEntity.status(401).build());
     }
 
     @GetMapping("/export")
@@ -58,17 +60,17 @@ public class AuditController {
             @RequestParam(defaultValue = "csv") String format,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate) {
-        Long userId = SecurityUtils.getCurrentUserId();
-        if (userId == null) {
-            return ResponseEntity.status(401).build();
-        }
-        Instant from = fromDate != null ? fromDate.atStartOfDay(ZoneOffset.UTC).toInstant() : null;
-        Instant to = toDate != null ? toDate.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant() : null;
-        ExportResultDTO result = auditService.exportAudit(userId, from, to, format);
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(org.springframework.http.MediaType.parseMediaType(result.getContentType()));
-        headers.setContentDispositionFormData("attachment", result.getFilename());
-        headers.setContentLength(result.getContent().length);
-        return ResponseEntity.ok().headers(headers).body(result.getContent());
+        return currentUserProvider.getCurrentUserId()
+                .map(userId -> {
+                    Instant from = dateRangeService.toStartOfDayUtc(fromDate);
+                    Instant to = dateRangeService.toEndOfDayUtc(toDate);
+                    ExportResultDTO result = auditService.exportAudit(userId, from, to, format);
+                    HttpHeaders headers = new HttpHeaders();
+                    headers.setContentType(org.springframework.http.MediaType.parseMediaType(result.getContentType()));
+                    headers.setContentDispositionFormData("attachment", result.getFilename());
+                    headers.setContentLength(result.getContent().length);
+                    return ResponseEntity.<Object>ok().headers(headers).body(result.getContent());
+                })
+                .orElse(ResponseEntity.status(401).build());
     }
 }

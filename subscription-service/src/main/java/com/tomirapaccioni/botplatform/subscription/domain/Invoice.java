@@ -15,6 +15,8 @@ import java.time.LocalDateTime;
     @Index(name = "idx_invoice_user_id", columnList = "user_id"),
     @Index(name = "idx_invoice_organization_id", columnList = "organization_id"),
     @Index(name = "idx_invoice_period", columnList = "period_start, period_end")
+}, uniqueConstraints = {
+    @UniqueConstraint(name = "uk_invoice_user_period", columnNames = {"user_id", "period_start"})
 })
 @Data
 @Builder

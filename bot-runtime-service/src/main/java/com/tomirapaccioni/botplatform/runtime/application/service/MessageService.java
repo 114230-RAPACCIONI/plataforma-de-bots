@@ -4,6 +4,7 @@ import com.tomirapaccioni.botplatform.runtime.domain.conversation.ConversationCo
 import com.tomirapaccioni.botplatform.runtime.domain.conversation.Message;
 
 import com.tomirapaccioni.botplatform.runtime.application.dto.ConversationSummaryDTO;
+import com.tomirapaccioni.botplatform.runtime.application.dto.MessageDTO;
 
 import java.util.List;
 import java.util.Optional;
@@ -19,4 +20,9 @@ public interface MessageService {
      * Resúmenes de conversaciones del usuario (para analytics).
      */
     List<ConversationSummaryDTO> getConversationSummariesByUserId(String userId);
+
+    /**
+     * Mensajes de una conversación (por sessionId), verificando que pertenezca al userId.
+     */
+    List<MessageDTO> getMessagesForSessionAndUser(String sessionId, String userId);
 }

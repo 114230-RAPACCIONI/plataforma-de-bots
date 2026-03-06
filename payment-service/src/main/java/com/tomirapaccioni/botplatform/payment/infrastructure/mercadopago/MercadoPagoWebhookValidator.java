@@ -3,6 +3,7 @@ package com.tomirapaccioni.botplatform.payment.infrastructure.mercadopago;
 import com.tomirapaccioni.botplatform.payment.config.MercadoPagoProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.Mac;
@@ -20,9 +21,17 @@ public class MercadoPagoWebhookValidator {
     private static final String HMAC_SHA256 = "HmacSHA256";
     private final MercadoPagoProperties properties;
 
+    @Value("${app.production.require-webhook-secret:false}")
+    private boolean requireWebhookSecretInProduction;
+
     public boolean validate(String xSignature, String xRequestId, String dataId) {
         String secret = properties.getWebhookSecret();
-        if (secret == null || secret.isBlank() || "YOUR_WEBHOOK_SECRET_HERE".equals(secret.trim())) {
+        boolean secretConfigured = secret != null && !secret.isBlank() && !"YOUR_WEBHOOK_SECRET_HERE".equals(secret.trim());
+        if (requireWebhookSecretInProduction && !secretConfigured) {
+            log.warn("Producción: MERCADOPAGO_WEBHOOK_SECRET obligatorio pero no configurado. Webhook rechazado.");
+            return false;
+        }
+        if (!secretConfigured) {
             log.debug("Webhook secret no configurado: se acepta (solo desarrollo)");
             return true;
         }

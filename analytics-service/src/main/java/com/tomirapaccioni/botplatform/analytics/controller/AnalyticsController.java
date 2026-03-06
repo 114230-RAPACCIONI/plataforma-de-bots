@@ -51,6 +51,20 @@ public class AnalyticsController {
         }
     }
 
+    @GetMapping("/conversations/{sessionId}/messages")
+    @Operation(summary = "Mensajes de una conversación (inbox)")
+    public ResponseEntity<?> getConversationMessages(@PathVariable String sessionId,
+                                                     @RequestHeader(value = "Authorization", required = false) String authorization) {
+        try {
+            var list = analyticsService.getConversationMessages(sessionId, authorization);
+            return ResponseEntity.ok(list);
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "UNAUTHORIZED", "message", e.getMessage() != null ? e.getMessage() : "No autorizado"));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", e.getMessage() != null ? e.getMessage() : "sessionId requerido"));
+        }
+    }
+
     @GetMapping("/conversations")
     @Operation(summary = "Conversaciones recientes del usuario")
     public ResponseEntity<?> getConversations(

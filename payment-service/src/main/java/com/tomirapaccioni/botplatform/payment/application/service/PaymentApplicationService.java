@@ -2,11 +2,16 @@ package com.tomirapaccioni.botplatform.payment.application.service;
 
 import com.tomirapaccioni.botplatform.payment.application.dto.CreatePreferenceResult;
 import com.tomirapaccioni.botplatform.payment.application.dto.TransactionDTO;
-import com.tomirapaccioni.botplatform.payment.domain.SubscriptionPlan;
+import com.tomirapaccioni.botplatform.contracts.SubscriptionPlan;
 import com.tomirapaccioni.botplatform.payment.infrastructure.identity.IdentityClient;
 import com.tomirapaccioni.botplatform.payment.infrastructure.mercadopago.MercadoPagoClient;
 import com.tomirapaccioni.botplatform.payment.infrastructure.mercadopago.MercadoPagoWebhookValidator;
+import com.tomirapaccioni.botplatform.payment.application.port.PlatformEventPublisher;
+import com.tomirapaccioni.botplatform.payment.infrastructure.mercadopago.PaymentMetadataUtils;
+import com.tomirapaccioni.botplatform.payment.infrastructure.mercadopago.WebhookPayloadParser;
 import com.tomirapaccioni.botplatform.payment.infrastructure.subscription.SubscriptionClient;
+import com.tomirapaccioni.botplatform.events.EventPayloadKeys;
+import com.tomirapaccioni.botplatform.events.EventType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -22,6 +27,7 @@ public class PaymentApplicationService {
     private final MercadoPagoWebhookValidator webhookValidator;
     private final IdentityClient identityClient;
     private final SubscriptionClient subscriptionClient;
+    private final PlatformEventPublisher platformEventPublisher;
 
     public CreatePreferenceResult createPreference(Long userId, SubscriptionPlan plan, String backUrl, String bearerToken) {
         if (plan == SubscriptionPlan.FREE) {
@@ -42,13 +48,13 @@ public class PaymentApplicationService {
     }
 
     public Map<String, String> processWebhook(Map<String, Object> payload, String xSignature, String xRequestId) {
-        String dataId = extractDataId(payload);
+        String dataId = WebhookPayloadParser.extractDataId(payload);
         if (!webhookValidator.validate(xSignature, xRequestId, dataId)) {
             log.warn("Webhook rechazado: firma inválida");
             return Map.of("status", "error", "message", "Invalid webhook signature");
         }
-        String type = (String) payload.get("type");
-        String id = dataId != null ? dataId : extractIdFromData(payload);
+        String type = WebhookPayloadParser.extractType(payload);
+        String id = dataId;
         log.info("Webhook: type={}, id={}", type, id);
 
         if ("subscription_preapproval".equals(type) && id != null) {
@@ -80,8 +86,7 @@ public class PaymentApplicationService {
         if (currentUserId != null) {
             Map<String, Object> metadata = mercadoPagoClient.getPaymentMetadata(paymentId);
             if (metadata != null && metadata.containsKey("user_id")) {
-                Object uid = metadata.get("user_id");
-                Long metaUserId = uid instanceof Number ? ((Number) uid).longValue() : null;
+                Long metaUserId = PaymentMetadataUtils.extractUserId(metadata);
                 if (metaUserId == null || !metaUserId.equals(currentUserId)) {
                     log.warn("GET status: payment {} no pertenece al usuario {}", paymentId, currentUserId);
                     return null;
@@ -93,22 +98,6 @@ public class PaymentApplicationService {
 
     public boolean isConfigured() {
         return mercadoPagoClient.isConfigured();
-    }
-
-    @SuppressWarnings("unchecked")
-    private String extractDataId(Map<String, Object> payload) {
-        Object dataObj = payload.get("data");
-        if (!(dataObj instanceof Map)) return null;
-        Object idObj = ((Map<String, Object>) dataObj).get("id");
-        return idObj != null ? String.valueOf(idObj) : null;
-    }
-
-    @SuppressWarnings("unchecked")
-    private String extractIdFromData(Map<String, Object> payload) {
-        Object dataObj = payload.get("data");
-        if (!(dataObj instanceof Map)) return null;
-        Object id = ((Map<String, Object>) dataObj).get("id");
-        return id != null ? String.valueOf(id) : null;
     }
 
     private void processSubscriptionNotification(String preapprovalId) {
@@ -123,6 +112,9 @@ public class PaymentApplicationService {
             Long userId = Long.parseLong(parts[0].replace("user_", ""));
             SubscriptionPlan plan = SubscriptionPlan.valueOf(parts[1]);
             subscriptionClient.onPaymentApproved(userId, plan, preapprovalId);
+            platformEventPublisher.publish(EventType.PAYMENT_APPROVED, userId, Map.of(
+                    EventPayloadKeys.PLAN, plan.name(),
+                    EventPayloadKeys.EXTERNAL_PAYMENT_ID, preapprovalId));
         } catch (Exception e) {
             log.error("Error procesando suscripción {}: {}", preapprovalId, e.getMessage(), e);
         }
@@ -134,22 +126,21 @@ public class PaymentApplicationService {
             log.warn("Sin metadata para pago {}", transaction.getTransactionId());
             return;
         }
-        String userIdStr = (String) metadata.get("user_id");
-        String planStr = (String) metadata.get("plan");
-        if (userIdStr == null || planStr == null) {
+        Long userId = PaymentMetadataUtils.extractUserId(metadata);
+        SubscriptionPlan plan = PaymentMetadataUtils.extractPlan(metadata);
+        if (userId == null || plan == null) {
             log.warn("Metadata incompleto para pago {}", transaction.getTransactionId());
             return;
         }
-        try {
-            Long userId = Long.parseLong(userIdStr);
-            SubscriptionPlan plan = SubscriptionPlan.valueOf(planStr);
-            if ("COMPLETED".equals(transaction.getStatus())) {
-                subscriptionClient.onPaymentApproved(userId, plan, transaction.getTransactionId());
-            } else if ("FAILED".equals(transaction.getStatus()) || "REJECTED".equals(transaction.getStatus()) || "CANCELLED".equals(transaction.getStatus())) {
-                subscriptionClient.onPaymentFailed(userId, transaction.getTransactionId());
-            }
-        } catch (Exception e) {
-            log.error("Error procesando notificación de pago {}: {}", transaction.getTransactionId(), e.getMessage(), e);
+        if ("COMPLETED".equals(transaction.getStatus())) {
+            subscriptionClient.onPaymentApproved(userId, plan, transaction.getTransactionId());
+            platformEventPublisher.publish(EventType.PAYMENT_APPROVED, userId, Map.of(
+                    EventPayloadKeys.PLAN, plan.name(),
+                    EventPayloadKeys.EXTERNAL_PAYMENT_ID, transaction.getTransactionId()));
+        } else if ("FAILED".equals(transaction.getStatus()) || "REJECTED".equals(transaction.getStatus()) || "CANCELLED".equals(transaction.getStatus())) {
+            subscriptionClient.onPaymentFailed(userId, transaction.getTransactionId());
+            platformEventPublisher.publish(EventType.PAYMENT_FAILED, userId, Map.of(
+                    EventPayloadKeys.EXTERNAL_PAYMENT_ID, transaction.getTransactionId()));
         }
     }
 }

@@ -20,6 +20,9 @@ public class AuthResponseDTO {
     private String name;
     private Boolean emailVerified;
 
+    /** true si el usuario tiene rol ROLE_SUPER_ADMIN (acceso a /api/admin/**). */
+    private Boolean superAdmin;
+
     /**
      * Solo presente en registro; para que el BFF/monolito envíe el email de verificación.
      */

@@ -1,0 +1,114 @@
+# Opcional: usar PostgreSQL en lugar de H2 para desarrollo local.
+# Uso: docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
+# Los servicios que usan BD tomarán SPRING_DATASOURCE_* de las variables definidas aquí.
+# En este ejemplo todos comparten la misma base; para evitar conflictos de tablas en local
+# se puede usar JPA ddl-auto=update o crear una base/schema por servicio.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-botplatform}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-botplatform}
+      POSTGRES_DB: ${POSTGRES_DB:-botplatform}
+    ports:
+      - "5432:5432"
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-botplatform} -d ${POSTGRES_DB:-botplatform}"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  identity-service:
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-botplatform}
+      SPRING_DATASOURCE_DRIVER: org.postgresql.Driver
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-botplatform}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-botplatform}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  notification-service:
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-botplatform}
+      SPRING_DATASOURCE_DRIVER: org.postgresql.Driver
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-botplatform}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-botplatform}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  subscription-service:
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-botplatform}
+      SPRING_DATASOURCE_DRIVER: org.postgresql.Driver
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-botplatform}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-botplatform}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api-key-service:
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-botplatform}
+      SPRING_DATASOURCE_DRIVER: org.postgresql.Driver
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-botplatform}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-botplatform}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  bot-catalog-service:
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-botplatform}
+      SPRING_DATASOURCE_DRIVER: org.postgresql.Driver
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-botplatform}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-botplatform}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  bot-runtime-service:
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-botplatform}
+      SPRING_DATASOURCE_DRIVER: org.postgresql.Driver
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-botplatform}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-botplatform}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  webhook-service:
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-botplatform}
+      SPRING_DATASOURCE_DRIVER: org.postgresql.Driver
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-botplatform}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-botplatform}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  audit-service:
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-botplatform}
+      SPRING_DATASOURCE_DRIVER: org.postgresql.Driver
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-botplatform}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-botplatform}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  knowledge-service:
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-botplatform}
+      SPRING_DATASOURCE_DRIVER: org.postgresql.Driver
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-botplatform}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-botplatform}
+    depends_on:
+      postgres:
+        condition: service_healthy
