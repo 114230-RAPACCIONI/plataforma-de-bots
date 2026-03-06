@@ -13,6 +13,9 @@ logs/
 target/
 **/target/
 
+# JaCoCo (cobertura de tests)
+*.exec
+
 # IDE - IntelliJ IDEA
 .idea/
 *.iml
@@ -20,12 +23,31 @@ target/
 *.iws
 out/
 
+# IDE - Eclipse
+.project
+.settings/
+.classpath
+
+# IDE - VSCode / Cursor
+.vscode/
+.cursor/
 
 # Archivos compilados Java
 *.class
 *.jar
+!**/lib/*.jar
 
 # Archivos de sistema
 .DS_Store
 Thumbs.db
 *.log
+
+# Merge y editores
+*.orig
+*.swp
+*.swo
+*~
+
+# Node (si hay frontend en el mismo repo)
+node_modules/
+dist/
