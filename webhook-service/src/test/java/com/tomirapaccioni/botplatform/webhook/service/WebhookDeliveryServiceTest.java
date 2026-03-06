@@ -19,6 +19,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -62,6 +63,117 @@ class WebhookDeliveryServiceTest {
     void setUp() {
         lenient().when(integrationConfigService.findActiveByUserIdAndEvent(anyLong(), eq("ZAPIER"), any(WebhookEventType.class)))
                 .thenReturn(List.of());
+    }
+
+    @Test
+    @DisplayName("dispatchEvent - userId null no guarda")
+    void dispatchEvent_userIdNull_doesNotSave() {
+        Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
+        WebhookRetryProperties props = new WebhookRetryProperties();
+        WebhookDeliveryService service = new WebhookDeliveryService(
+                endpointService, endpointRepository, deliveryRepository, webhookHttpClient,
+                signatureService, objectMapper, clock, props, crmClient, integrationConfigService
+        );
+        service.dispatchEvent(null, WebhookEventType.bot_published, Map.of("k", "v"));
+        verify(deliveryRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("dispatchEvent - eventType null no guarda")
+    void dispatchEvent_eventTypeNull_doesNotSave() {
+        Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
+        WebhookRetryProperties props = new WebhookRetryProperties();
+        WebhookDeliveryService service = new WebhookDeliveryService(
+                endpointService, endpointRepository, deliveryRepository, webhookHttpClient,
+                signatureService, objectMapper, clock, props, crmClient, integrationConfigService
+        );
+        service.dispatchEvent(10L, null, Map.of("k", "v"));
+        verify(deliveryRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("dispatchEvent - payload null no guarda")
+    void dispatchEvent_payloadNull_doesNotSave() {
+        Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
+        WebhookRetryProperties props = new WebhookRetryProperties();
+        WebhookDeliveryService service = new WebhookDeliveryService(
+                endpointService, endpointRepository, deliveryRepository, webhookHttpClient,
+                signatureService, objectMapper, clock, props, crmClient, integrationConfigService
+        );
+        service.dispatchEvent(10L, WebhookEventType.bot_published, null);
+        verify(deliveryRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("retryDelivery - deliveryId null returns false")
+    void retryDelivery_deliveryIdNull_returnsFalse() {
+        Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
+        WebhookRetryProperties props = new WebhookRetryProperties();
+        WebhookDeliveryService service = new WebhookDeliveryService(
+                endpointService, endpointRepository, deliveryRepository, webhookHttpClient,
+                signatureService, objectMapper, clock, props, crmClient, integrationConfigService
+        );
+        assertThat(service.retryDelivery(null, 1L)).isFalse();
+        verify(deliveryRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("retryDelivery - delivery not found returns false")
+    void retryDelivery_notFound_returnsFalse() {
+        Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
+        WebhookRetryProperties props = new WebhookRetryProperties();
+        when(deliveryRepository.findById(999L)).thenReturn(Optional.empty());
+        WebhookDeliveryService service = new WebhookDeliveryService(
+                endpointService, endpointRepository, deliveryRepository, webhookHttpClient,
+                signatureService, objectMapper, clock, props, crmClient, integrationConfigService
+        );
+        assertThat(service.retryDelivery(999L, 1L)).isFalse();
+    }
+
+    @Test
+    @DisplayName("retryDelivery - delivery not FAILED returns false")
+    void retryDelivery_notFailed_returnsFalse() {
+        Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
+        WebhookRetryProperties props = new WebhookRetryProperties();
+        WebhookDelivery delivery = WebhookDelivery.builder().id(1L).endpointId(1L).status(DeliveryStatus.PENDING).build();
+        when(deliveryRepository.findById(1L)).thenReturn(Optional.of(delivery));
+        WebhookDeliveryService service = new WebhookDeliveryService(
+                endpointService, endpointRepository, deliveryRepository, webhookHttpClient,
+                signatureService, objectMapper, clock, props, crmClient, integrationConfigService
+        );
+        assertThat(service.retryDelivery(1L, 1L)).isFalse();
+    }
+
+    @Test
+    @DisplayName("retryDelivery - success resets to PENDING")
+    void retryDelivery_success_resetsToPending() {
+        Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
+        WebhookRetryProperties props = new WebhookRetryProperties();
+        WebhookDelivery delivery = WebhookDelivery.builder().id(1L).endpointId(1L).status(DeliveryStatus.FAILED).build();
+        when(deliveryRepository.findById(1L)).thenReturn(Optional.of(delivery));
+        when(endpointService.findByIdAndUserId(1L, 10L)).thenReturn(Optional.of(WebhookEndpoint.builder().id(1L).build()));
+        WebhookDeliveryService service = new WebhookDeliveryService(
+                endpointService, endpointRepository, deliveryRepository, webhookHttpClient,
+                signatureService, objectMapper, clock, props, crmClient, integrationConfigService
+        );
+        assertThat(service.retryDelivery(1L, 10L)).isTrue();
+        verify(deliveryRepository).save(deliveryCaptor.capture());
+        assertThat(deliveryCaptor.getValue().getStatus()).isEqualTo(DeliveryStatus.PENDING);
+    }
+
+    @Test
+    @DisplayName("getDeliveriesByEndpointId - limita a 100")
+    void getDeliveriesByEndpointId_limitsTo100() {
+        Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
+        WebhookRetryProperties props = new WebhookRetryProperties();
+        WebhookDeliveryService service = new WebhookDeliveryService(
+                endpointService, endpointRepository, deliveryRepository, webhookHttpClient,
+                signatureService, objectMapper, clock, props, crmClient, integrationConfigService
+        );
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        when(deliveryRepository.findByEndpointIdOrderByCreatedAtDesc(eq(1L), pageableCaptor.capture())).thenReturn(List.of());
+        service.getDeliveriesByEndpointId(1L, 500);
+        assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(100);
     }
 
     @Test
@@ -109,6 +221,24 @@ class WebhookDeliveryServiceTest {
                     assertThat(d.getEventType()).isEqualTo(WebhookEventType.bot_published);
                     assertThat(d.getPayload()).contains("\"event\":\"bot_published\"");
                 });
+    }
+
+    @Test
+    @DisplayName("dispatchEvent message_processed con conversationId enriquece payload")
+    void dispatchEvent_messageProcessed_conversationId_enrichesPayload() {
+        Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
+        WebhookRetryProperties props = new WebhookRetryProperties();
+        when(crmClient.getContactIdByConversation(10L, "conv-88")).thenReturn(Optional.empty());
+        WebhookEndpoint ep = WebhookEndpoint.builder().id(1L).secret("s").url("https://u").build();
+        when(endpointService.findActiveByUserIdAndEvent(10L, WebhookEventType.message_processed)).thenReturn(List.of(ep));
+        WebhookDeliveryService service = new WebhookDeliveryService(
+                endpointService, endpointRepository, deliveryRepository, webhookHttpClient,
+                signatureService, objectMapper, clock, props, crmClient, integrationConfigService
+        );
+        Map<String, Object> payload = Map.of("botId", "b1", "conversationId", "conv-88");
+        service.dispatchEvent(10L, WebhookEventType.message_processed, payload);
+        verify(deliveryRepository).save(deliveryCaptor.capture());
+        assertThat(deliveryCaptor.getValue().getPayload()).contains("conversation_id").contains("conv-88");
     }
 
     @Test

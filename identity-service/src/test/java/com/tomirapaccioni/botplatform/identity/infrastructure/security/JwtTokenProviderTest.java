@@ -60,4 +60,20 @@ class JwtTokenProviderTest {
     void extractUserId_whenInvalidToken_throws() {
         assertThatThrownBy(() -> tokenProvider.extractUserId("invalid")).isNotNull();
     }
+
+    @Test
+    void generateToken_withSuperAdmin_includesRoleAndHasSuperAdminRoleReturnsTrue() {
+        String token = tokenProvider.generateToken(USER_ID, EMAIL, true);
+
+        assertThat(token).isNotBlank();
+        assertThat(tokenProvider.hasSuperAdminRole(token)).isTrue();
+        assertThat(tokenProvider.extractUserId(token)).isEqualTo(USER_ID);
+    }
+
+    @Test
+    void generateToken_withoutSuperAdmin_hasSuperAdminRoleReturnsFalse() {
+        String token = tokenProvider.generateToken(USER_ID, EMAIL, false);
+
+        assertThat(tokenProvider.hasSuperAdminRole(token)).isFalse();
+    }
 }

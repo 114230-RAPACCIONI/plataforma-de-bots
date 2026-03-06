@@ -56,5 +56,5 @@
 
 ## Seguridad interna y errores
 
-- **X-Internal-Key** obligatoria en producción para `/api/internal/**` (véase [SECURITY.md](SECURITY.md)).
-- Contrato de error estándar: code, message, timestamp, path (véase [ERROR_HANDLING.md](ERROR_HANDLING.md)).
+- **X-Internal-Key** obligatoria en producción para `/api/internal/**` (véase [SECURITY.md](archive/SECURITY.md)).
+- Contrato de error estándar: code, message, timestamp, path (véase [ERROR_HANDLING.md](archive/ERROR_HANDLING.md)).

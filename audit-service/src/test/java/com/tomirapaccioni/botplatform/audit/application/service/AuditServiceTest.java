@@ -11,6 +11,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
@@ -23,6 +24,7 @@ import org.springframework.data.domain.Pageable;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
@@ -184,6 +186,57 @@ class AuditServiceTest {
         ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
         verify(repository).findByUserIdOrderByCreatedAtDesc(eq(1L), captor.capture());
         assertThat(captor.getValue().getPageSize()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("recordFromPlatformEvent - eventType null returns null")
+    void recordFromPlatformEvent_nullEventType_returnsNull() {
+        AuditEvent result = auditService.recordFromPlatformEvent(null, 1L, "ev-1", Map.of());
+        assertThat(result).isNull();
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("recordFromPlatformEvent - eventType unmapped returns null")
+    void recordFromPlatformEvent_unmappedEventType_returnsNull() {
+        AuditEvent result = auditService.recordFromPlatformEvent("unknown.event", 1L, "ev-1", Map.of());
+        assertThat(result).isNull();
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("recordFromPlatformEvent - subscription.updated records event")
+    void recordFromPlatformEvent_subscriptionUpdated_recordsEvent() throws JsonProcessingException {
+        when(objectMapper.writeValueAsString(any())).thenReturn("{\"plan\":\"STARTER\"}");
+        when(repository.save(any(AuditEvent.class))).thenReturn(savedEvent);
+
+        AuditEvent result = auditService.recordFromPlatformEvent("subscription.updated", 1L, "ev-1", Map.of("plan", "STARTER"));
+
+        assertThat(result).isNotNull();
+        verify(repository).save(any(AuditEvent.class));
+    }
+
+    @Test
+    @DisplayName("recordFromPlatformEvent - payload empty uses null metadata")
+    void recordFromPlatformEvent_emptyPayload_metadataNull() {
+        when(repository.save(any(AuditEvent.class))).thenReturn(savedEvent);
+
+        auditService.recordFromPlatformEvent("payment.approved", 1L, "ev-2", Map.of());
+
+        ArgumentCaptor<AuditEvent> captor = ArgumentCaptor.forClass(AuditEvent.class);
+        verify(repository).save(captor.capture());
+        assertThat(captor.getValue().getMetadata()).isNull();
+    }
+
+    @Test
+    @DisplayName("recordFromPlatformEvent - JsonProcessingException falls back to toString")
+    void recordFromPlatformEvent_jsonError_usesToString() throws JsonProcessingException {
+        when(objectMapper.writeValueAsString(any())).thenThrow(new JsonProcessingException("bad") {});
+        when(repository.save(any(AuditEvent.class))).thenReturn(savedEvent);
+
+        auditService.recordFromPlatformEvent("message.responded", 1L, "ev-3", Map.of("key", "val"));
+
+        verify(repository).save(any(AuditEvent.class));
     }
 
     @Test

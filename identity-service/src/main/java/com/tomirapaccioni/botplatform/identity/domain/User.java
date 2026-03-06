@@ -53,6 +53,14 @@ public class User {
     @Column(name = "last_login_at")
     private LocalDateTime lastLoginAt;
 
+    /**
+     * Super admin de plataforma: acceso global a /api/admin/**.
+     * No pertenece a tenant; solo para operadores internos.
+     */
+    @Column(name = "super_admin", nullable = false)
+    @Builder.Default
+    private boolean superAdmin = false;
+
     @PrePersist
     protected void onCreate() {
         LocalDateTime now = LocalDateTime.now();

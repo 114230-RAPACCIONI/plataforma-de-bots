@@ -36,7 +36,11 @@ public class MessageRespondedConsumer {
             Map<String, Object> payload = envelope.payload() != null ? envelope.payload() : Map.of();
             Object botIdObj = payload.get(EventPayloadKeys.BOT_ID);
             String botId = botIdObj != null ? botIdObj.toString() : null;
-            usageAggregateService.recordMessage(userId, botId, LocalDate.now());
+            Object latencyObj = payload.get(EventPayloadKeys.LATENCY_MS);
+            Long latencyMs = latencyObj instanceof Number ? ((Number) latencyObj).longValue() : null;
+            Object intentObj = payload.get(EventPayloadKeys.INTENT);
+            String intent = intentObj != null ? intentObj.toString() : null;
+            usageAggregateService.recordMessage(userId, botId, LocalDate.now(), latencyMs, intent);
         } catch (Exception e) {
             log.warn("Error processing message.responded for analytics: {}", e.getMessage());
         }

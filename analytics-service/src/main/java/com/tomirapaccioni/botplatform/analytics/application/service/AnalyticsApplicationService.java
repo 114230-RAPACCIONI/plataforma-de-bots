@@ -2,6 +2,7 @@ package com.tomirapaccioni.botplatform.analytics.application.service;
 
 import com.tomirapaccioni.botplatform.analytics.application.dto.AnalyticsUsageDTO;
 import com.tomirapaccioni.botplatform.analytics.application.dto.BotAnalyticsDTO;
+import com.tomirapaccioni.botplatform.analytics.application.dto.ConversationMessageDTO;
 import com.tomirapaccioni.botplatform.analytics.application.dto.ConversationSummaryDTO;
 import com.tomirapaccioni.botplatform.analytics.infrastructure.integration.BotCatalogClient;
 import com.tomirapaccioni.botplatform.analytics.infrastructure.integration.BotRuntimeClient;
@@ -11,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +26,7 @@ public class AnalyticsApplicationService {
     private final BotCatalogClient botCatalogClient;
     private final BotRuntimeClient botRuntimeClient;
     private final UsageAggregateService usageAggregateService;
+    private final IntentStatsService intentStatsService;
 
     public AnalyticsUsageDTO getCurrentUserUsage(String authorizationHeader) {
         Long userId = SecurityUtils.getCurrentUserId();
@@ -70,12 +73,24 @@ public class AnalyticsApplicationService {
             throw new IllegalArgumentException("Bot no encontrado o no pertenece al usuario");
         }
 
+        YearMonth month = YearMonth.now();
+        LocalDate from = month.atDay(1);
+        LocalDate to = month.atEndOfMonth();
+        long messagesThisMonth = usageAggregateService.getMessageCountForBotAndMonth(userId, botId, from, to);
+        long totalLatencyMs = usageAggregateService.getTotalLatencyMsForBotAndMonth(userId, botId, from, to);
+        double avgLatencyMs = messagesThisMonth > 0 && totalLatencyMs > 0
+                ? (double) totalLatencyMs / messagesThisMonth
+                : 0.0;
+        List<String> topIntents = intentStatsService.getTopIntents(userId, botId, from, to, 5);
+
         return BotAnalyticsDTO.builder()
                 .botId(getString(bot, "id", botId))
                 .name(getString(bot, "name", ""))
                 .type(bot.get("type") != null ? bot.get("type").toString() : "")
                 .active(Boolean.TRUE.equals(bot.get("active")))
-                .messagesThisMonth(0L)
+                .messagesThisMonth(messagesThisMonth)
+                .avgLatencyMs(avgLatencyMs > 0 ? Math.round(avgLatencyMs) : null)
+                .topIntents(topIntents.isEmpty() ? null : topIntents)
                 .build();
     }
 
@@ -85,6 +100,17 @@ public class AnalyticsApplicationService {
             throw new IllegalStateException("No se encontró usuario autenticado");
         }
         return botRuntimeClient.getConversations(userId);
+    }
+
+    public List<ConversationMessageDTO> getConversationMessages(String sessionId, String authorizationHeader) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        if (userId == null) {
+            throw new IllegalStateException("No se encontró usuario autenticado");
+        }
+        if (sessionId == null || sessionId.isBlank()) {
+            throw new IllegalArgumentException("sessionId requerido");
+        }
+        return botRuntimeClient.getConversationMessages(sessionId, userId);
     }
 
     private static int getInt(Map<String, Object> map, String key, int defaultValue) {

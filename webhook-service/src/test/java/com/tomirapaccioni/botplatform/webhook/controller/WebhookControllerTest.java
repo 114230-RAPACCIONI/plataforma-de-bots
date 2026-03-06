@@ -174,6 +174,15 @@ class WebhookControllerTest {
     }
 
     @Test
+    @DisplayName("GET /api/webhooks/{id}/deliveries - endpoint no encontrado -> 404")
+    void getDeliveries_endpointNotFound_returns404() throws Exception {
+        when(currentUserProvider.getCurrentUserId()).thenReturn(Optional.of(10L));
+        when(endpointService.findByIdAndUserId(1L, 10L)).thenReturn(Optional.empty());
+        mockMvc.perform(get("/api/webhooks/1/deliveries"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     @DisplayName("GET /api/webhooks/{id}/deliveries - ok -> 200")
     void getDeliveries_ok_returns200() throws Exception {
         when(currentUserProvider.getCurrentUserId()).thenReturn(Optional.of(10L));

@@ -1,6 +1,7 @@
 package com.tomirapaccioni.botplatform.identity.application.service;
 
 import com.tomirapaccioni.botplatform.identity.domain.User;
+import com.tomirapaccioni.botplatform.identity.domain.UserStatus;
 
 import java.util.Optional;
 
@@ -23,4 +24,19 @@ public interface UserService {
     User save(User user);
 
     void updatePassword(Long userId, String newPlainPassword);
+
+    /**
+     * Elimina el usuario (p. ej. cuenta no verificada para poder volver a registrarse).
+     */
+    void delete(User user);
+
+    /**
+     * Cambia el estado del usuario (solo para uso admin interno).
+     */
+    void setUserStatus(Long userId, UserStatus status);
+
+    /**
+     * Marca el email como verificado (estado ACTIVE y quita token). Solo para uso admin interno.
+     */
+    void setEmailVerified(Long userId);
 }

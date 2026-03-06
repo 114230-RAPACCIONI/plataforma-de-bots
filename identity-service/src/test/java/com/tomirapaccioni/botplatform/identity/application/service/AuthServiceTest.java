@@ -27,6 +27,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -62,18 +63,113 @@ class AuthServiceTest {
     }
 
     @Test
-    void register_whenEmailExists_throwsIllegalArgumentException() {
+    void register_whenEmailExistsAndVerified_throwsIllegalArgumentException() {
         RegisterRequestDTO request = new RegisterRequestDTO();
         request.setEmail(EMAIL);
         request.setPassword("password");
         request.setName(NAME);
 
-        when(userService.emailExists(EMAIL)).thenReturn(true);
+        User existingActive = User.builder().id(99L).email(EMAIL).status(UserStatus.ACTIVE).build();
+        when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(existingActive));
 
         assertThatThrownBy(() -> authService.register(request))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("registrado");
+        verify(userService, never()).delete(any());
         verify(userService, never()).createUser(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void register_whenEmailExistsButUnverified_replacesAndCreatesUser() {
+        RegisterRequestDTO request = new RegisterRequestDTO();
+        request.setEmail(EMAIL);
+        request.setPassword("password");
+        request.setName(NAME);
+        request.setCompany("Company");
+        request.setPhone("123");
+
+        User existingUnverified = User.builder().id(99L).email(EMAIL).status(UserStatus.PENDING_VERIFICATION).build();
+        User newUser = User.builder()
+                .id(USER_ID)
+                .email(EMAIL)
+                .name(NAME)
+                .verificationToken("vt-123")
+                .build();
+
+        when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(existingUnverified));
+        when(userService.createUser(eq(EMAIL), eq("password"), eq(NAME), eq("Company"), eq("123"))).thenReturn(newUser);
+        when(tokenProvider.generateToken(USER_ID, EMAIL)).thenReturn(TOKEN);
+        when(tokenProvider.generateRefreshToken(USER_ID, EMAIL)).thenReturn(REFRESH_TOKEN);
+
+        AuthResponseDTO response = authService.register(request);
+
+        verify(userService).delete(existingUnverified);
+        verify(userService).createUser(eq(EMAIL), eq("password"), eq(NAME), eq("Company"), eq("123"));
+        assertThat(response.getToken()).isEqualTo(TOKEN);
+        assertThat(response.getEmail()).isEqualTo(EMAIL);
+    }
+
+    @Test
+    void checkEmail_whenNotRegistered_returnsNotRegistered() {
+        when(userService.findByEmail(EMAIL)).thenReturn(Optional.empty());
+
+        CheckEmailResponseDTO result = authService.checkEmail(EMAIL);
+
+        assertThat(result.isRegistered()).isFalse();
+        assertThat(result.isEmailVerified()).isFalse();
+    }
+
+    @Test
+    void checkEmail_whenRegisteredAndVerified_returnsVerified() {
+        User user = User.builder().email(EMAIL).status(UserStatus.ACTIVE).build();
+        when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+
+        CheckEmailResponseDTO result = authService.checkEmail(EMAIL);
+
+        assertThat(result.isRegistered()).isTrue();
+        assertThat(result.isEmailVerified()).isTrue();
+    }
+
+    @Test
+    void checkEmail_whenRegisteredButUnverified_returnsUnverified() {
+        User user = User.builder().email(EMAIL).status(UserStatus.PENDING_VERIFICATION).build();
+        when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+
+        CheckEmailResponseDTO result = authService.checkEmail(EMAIL);
+
+        assertThat(result.isRegistered()).isTrue();
+        assertThat(result.isEmailVerified()).isFalse();
+    }
+
+    @Test
+    void removeUnverifiedAccount_whenUnverified_deletesUser() {
+        User user = User.builder().id(99L).email(EMAIL).status(UserStatus.PENDING_VERIFICATION).build();
+        when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+
+        authService.removeUnverifiedAccount(EMAIL);
+
+        verify(userService).delete(user);
+    }
+
+    @Test
+    void removeUnverifiedAccount_whenVerified_throws() {
+        User user = User.builder().id(99L).email(EMAIL).status(UserStatus.ACTIVE).build();
+        when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> authService.removeUnverifiedAccount(EMAIL))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("no verificó");
+        verify(userService, never()).delete(any());
+    }
+
+    @Test
+    void removeUnverifiedAccount_whenEmailNotFound_throws() {
+        when(userService.findByEmail(EMAIL)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> authService.removeUnverifiedAccount(EMAIL))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("No existe");
+        verify(userService, never()).delete(any());
     }
 
     @Test
@@ -92,7 +188,7 @@ class AuthServiceTest {
                 .verificationToken("vt-123")
                 .build();
 
-        when(userService.emailExists(EMAIL)).thenReturn(false);
+        when(userService.findByEmail(EMAIL)).thenReturn(Optional.empty());
         when(userService.createUser(eq(EMAIL), eq("password"), eq(NAME), eq("Company"), eq("123"))).thenReturn(user);
         when(tokenProvider.generateToken(USER_ID, EMAIL)).thenReturn(TOKEN);
         when(tokenProvider.generateRefreshToken(USER_ID, EMAIL)).thenReturn(REFRESH_TOKEN);
@@ -100,6 +196,7 @@ class AuthServiceTest {
         AuthResponseDTO response = authService.register(request);
 
         assertThat(response.getToken()).isEqualTo(TOKEN);
+        assertThat(response.getSuperAdmin()).isFalse();
         assertThat(response.getRefreshToken()).isEqualTo(REFRESH_TOKEN);
         assertThat(response.getUserId()).isEqualTo(USER_ID);
         assertThat(response.getEmail()).isEqualTo(EMAIL);
@@ -131,15 +228,32 @@ class AuthServiceTest {
         User user = User.builder().id(USER_ID).email(EMAIL).name(NAME).build();
 
         when(userService.validateCredentials(EMAIL, "password")).thenReturn(Optional.of(user));
-        when(tokenProvider.generateToken(USER_ID, EMAIL)).thenReturn(TOKEN);
+        when(tokenProvider.generateToken(eq(USER_ID), eq(EMAIL), anyBoolean())).thenReturn(TOKEN);
         when(tokenProvider.generateRefreshToken(USER_ID, EMAIL)).thenReturn(REFRESH_TOKEN);
 
         AuthResponseDTO response = authService.login(request);
 
         assertThat(response.getToken()).isEqualTo(TOKEN);
         assertThat(response.getUserId()).isEqualTo(USER_ID);
+        assertThat(response.getSuperAdmin()).isFalse();
         verify(userService).updateLastLogin(USER_ID);
         verify(auditClient).record(eq(USER_ID), eq("login"), any(), any(), any());
+    }
+
+    @Test
+    void login_whenUserIsSuperAdmin_returnsSuperAdminTrue() {
+        User superAdminUser = User.builder().id(USER_ID).email(EMAIL).name(NAME).superAdmin(true).build();
+        LoginRequestDTO request = new LoginRequestDTO();
+        request.setEmail(EMAIL);
+        request.setPassword("password");
+        when(userService.validateCredentials(EMAIL, "password")).thenReturn(Optional.of(superAdminUser));
+        when(tokenProvider.generateToken(eq(USER_ID), eq(EMAIL), eq(true))).thenReturn(TOKEN);
+        when(tokenProvider.generateRefreshToken(USER_ID, EMAIL)).thenReturn(REFRESH_TOKEN);
+
+        AuthResponseDTO response = authService.login(request);
+
+        assertThat(response.getSuperAdmin()).isTrue();
+        verify(tokenProvider).generateToken(USER_ID, EMAIL, true);
     }
 
     @Test
@@ -209,7 +323,7 @@ class AuthServiceTest {
         when(tokenProvider.extractUserId(REFRESH_TOKEN)).thenReturn(USER_ID);
         when(userService.findById(USER_ID)).thenReturn(Optional.of(user));
         when(tokenProvider.validateRefreshToken(REFRESH_TOKEN, EMAIL)).thenReturn(true);
-        when(tokenProvider.generateToken(USER_ID, EMAIL)).thenReturn("new-token");
+        when(tokenProvider.generateToken(eq(USER_ID), eq(EMAIL), anyBoolean())).thenReturn("new-token");
         when(tokenProvider.generateRefreshToken(USER_ID, EMAIL)).thenReturn("new-refresh");
 
         AuthResponseDTO response = authService.refreshToken(request);

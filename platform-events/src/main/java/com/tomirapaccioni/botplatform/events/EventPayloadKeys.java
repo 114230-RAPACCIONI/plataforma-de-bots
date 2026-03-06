@@ -17,6 +17,8 @@ public final class EventPayloadKeys {
     public static final String EXTERNAL_CONTACT_ID = "externalContactId";
     public static final String INTENT = "intent";
     public static final String SUCCESS = "success";
+    /** Latencia de respuesta en milisegundos (message.responded). */
+    public static final String LATENCY_MS = "latencyMs";
     public static final String CONTENT = "content";
 
     // Suscripción

@@ -15,4 +15,12 @@ public interface UsageAggregateRepository extends JpaRepository<UsageAggregate, 
     /** Suma de message_count para un usuario en un rango de fechas (todos los bots). */
     @Query("SELECT COALESCE(SUM(u.messageCount), 0) FROM UsageAggregate u WHERE u.userId = :userId AND u.aggregateDate BETWEEN :from AND :to")
     long sumMessageCountByUserIdAndDateBetween(@Param("userId") Long userId, @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    /** Suma de message_count para un usuario y bot en un rango de fechas. */
+    @Query("SELECT COALESCE(SUM(u.messageCount), 0) FROM UsageAggregate u WHERE u.userId = :userId AND u.botId = :botId AND u.aggregateDate BETWEEN :from AND :to")
+    long sumMessageCountByUserIdAndBotIdAndDateBetween(@Param("userId") Long userId, @Param("botId") String botId, @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    /** Suma de totalLatencyMs para un usuario y bot en un rango de fechas. */
+    @Query("SELECT COALESCE(SUM(u.totalLatencyMs), 0) FROM UsageAggregate u WHERE u.userId = :userId AND u.botId = :botId AND u.aggregateDate BETWEEN :from AND :to")
+    long sumTotalLatencyMsByUserIdAndBotIdAndDateBetween(@Param("userId") Long userId, @Param("botId") String botId, @Param("from") LocalDate from, @Param("to") LocalDate to);
 }

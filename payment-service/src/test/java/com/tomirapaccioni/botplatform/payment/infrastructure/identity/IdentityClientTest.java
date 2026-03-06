@@ -17,6 +17,7 @@ import org.springframework.web.client.RestTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 @SpringBootTest(classes = PaymentServiceApplication.class)
@@ -72,6 +73,17 @@ class IdentityClientTest {
     @Test
     void getMe_emptyUrl_returnsNull() {
         ReflectionTestUtils.setField(client, "identityUrl", "");
+
+        MeResponseDTO result = client.getMe("Bearer token");
+
+        assertThat(result).isNull();
+        server.verify();
+    }
+
+    @Test
+    void getMe_identityServiceError_returnsNull() {
+        server.expect(requestTo(org.hamcrest.Matchers.containsString("/api/auth/me")))
+                .andRespond(withServerError());
 
         MeResponseDTO result = client.getMe("Bearer token");
 

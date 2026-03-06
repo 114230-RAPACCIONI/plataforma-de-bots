@@ -23,6 +23,20 @@ public class AuthController {
 
     private final AuthService authService;
 
+    @GetMapping("/check-email")
+    @Operation(summary = "Consultar si un email está registrado y si ya verificó")
+    public ResponseEntity<CheckEmailResponseDTO> checkEmail(@RequestParam String email) {
+        CheckEmailResponseDTO response = authService.checkEmail(email);
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/remove-unverified")
+    @Operation(summary = "Eliminar cuenta no verificada (para poder volver a registrarse con el mismo email)")
+    public ResponseEntity<Map<String, String>> removeUnverified(@Valid @RequestBody EmailRequestDTO request) {
+        authService.removeUnverifiedAccount(request.getEmail());
+        return ResponseEntity.ok(Map.of("status", "ok", "message", "Cuenta no verificada eliminada. Podés registrarte de nuevo."));
+    }
+
     @PostMapping("/register")
     @Operation(summary = "Registrar nuevo usuario")
     public ResponseEntity<AuthResponseDTO> register(@Valid @RequestBody RegisterRequestDTO request) {

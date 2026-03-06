@@ -658,7 +658,7 @@ Base de datos: H2 en memoria por servicio si no se configuran datasources. Para 
 
 ## 10. Roadmap técnico sugerido
 
-Basado en el código y en `cosas para hacer.md`:
+Basado en el código y en `docs/IMPLEMENTATION_REPORT.md`:
 
 **Urgente (antes de producción):**
 
@@ -693,6 +693,7 @@ Basado en el código y en `cosas para hacer.md`:
 - **Gateway:** `api-gateway/README.md`, `application.properties` (rutas, rate limit, internal-key).
 - **Cada microservicio:** carpeta del servicio con su `README.md` y `application.properties`.
 - **Variables y checklist:** `env.example`, `.env.docker.example`, **`docs/PREPRODUCCION.md`** (checklist preproducción), sección Producción del README.
-- **Estado y próximos pasos:** `cosas para hacer.md`.
+- **Estado y próximos pasos:** `docs/IMPLEMENTATION_REPORT.md`.
 - **Tests y cobertura:** `docs/TESTING.md` — comandos `mvn verify`, JaCoCo, umbrales y CI.
+- **Integración de canales (Feature #7):** `docs/CHANNEL_INTEGRATION_ARCHITECTURE.md` — diseño de Telegram, WhatsApp, Instagram y web chat sin código.
 - **Documentación API (Swagger):** identity (8081), subscription (8084), payment (8083), etc.; en desarrollo acceder por puerto directo o vía gateway según configuración.

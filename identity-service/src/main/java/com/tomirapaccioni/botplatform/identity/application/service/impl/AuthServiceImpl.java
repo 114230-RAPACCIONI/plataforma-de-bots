@@ -1,13 +1,13 @@
 package com.tomirapaccioni.botplatform.identity.application.service.impl;
 
 import com.tomirapaccioni.botplatform.identity.application.dto.*;
+import com.tomirapaccioni.botplatform.identity.domain.UserStatus;
 import com.tomirapaccioni.botplatform.identity.application.exception.UnauthorizedException;
 import com.tomirapaccioni.botplatform.identity.application.port.TokenProvider;
 import com.tomirapaccioni.botplatform.identity.application.service.AuthService;
 import com.tomirapaccioni.botplatform.identity.application.service.UserService;
 import com.tomirapaccioni.botplatform.identity.domain.PasswordResetToken;
 import com.tomirapaccioni.botplatform.identity.domain.User;
-import com.tomirapaccioni.botplatform.identity.domain.UserStatus;
 import com.tomirapaccioni.botplatform.identity.infrastructure.integration.AuditClient;
 import com.tomirapaccioni.botplatform.identity.infrastructure.integration.NotificationServiceClient;
 import com.tomirapaccioni.botplatform.identity.infrastructure.persistence.PasswordResetTokenRepository;
@@ -49,16 +49,48 @@ public class AuthServiceImpl implements AuthService {
     private static final int PASSWORD_RESET_EXPIRATION_HOURS = 1;
 
     @Override
+    public CheckEmailResponseDTO checkEmail(String email) {
+        Optional<User> userOpt = userService.findByEmail(email);
+        if (userOpt.isEmpty()) {
+            return CheckEmailResponseDTO.builder().registered(false).emailVerified(false).build();
+        }
+        User user = userOpt.get();
+        return CheckEmailResponseDTO.builder()
+                .registered(true)
+                .emailVerified(user.isEmailVerified())
+                .build();
+    }
+
+    @Override
+    @Transactional
+    public void removeUnverifiedAccount(String email) {
+        User user = userService.findByEmail(email)
+                .orElseThrow(() -> new IllegalArgumentException("No existe una cuenta con ese email"));
+        if (user.getStatus() != UserStatus.PENDING_VERIFICATION) {
+            throw new IllegalStateException("Solo se puede eliminar una cuenta que aún no verificó el email");
+        }
+        userService.delete(user);
+        log.info("Removed unverified account for email {}", LoggingUtils.maskEmail(email));
+    }
+
+    @Override
     @Transactional
     public AuthResponseDTO register(RegisterRequestDTO request) {
-        if (userService.emailExists(request.getEmail())) {
-            throw new IllegalArgumentException("El email ya est? registrado");
+        Optional<User> existingOpt = userService.findByEmail(request.getEmail());
+        if (existingOpt.isPresent()) {
+            User existing = existingOpt.get();
+            if (existing.getStatus() == UserStatus.PENDING_VERIFICATION) {
+                userService.delete(existing);
+                log.info("Replaced unverified user for email {}", LoggingUtils.maskEmail(request.getEmail()));
+            } else {
+                throw new IllegalArgumentException("El email ya está registrado y verificado. Iniciá sesión o usá otro email.");
+            }
         }
         User user = userService.createUser(request.getEmail(), request.getPassword(), request.getName(), request.getCompany(), request.getPhone());
         log.info("REGISTER_SUCCESS userId={} email={}", user.getId(), LoggingUtils.maskEmail(user.getEmail()));
         String token = tokenProvider.generateToken(user.getId(), user.getEmail());
         String refreshToken = tokenProvider.generateRefreshToken(user.getId(), user.getEmail());
-        return AuthResponseDTO.builder().token(token).refreshToken(refreshToken).userId(user.getId()).email(user.getEmail()).name(user.getName()).emailVerified(false).verificationToken(user.getVerificationToken()).build();
+        return AuthResponseDTO.builder().token(token).refreshToken(refreshToken).userId(user.getId()).email(user.getEmail()).name(user.getName()).emailVerified(false).superAdmin(false).verificationToken(user.getVerificationToken()).build();
     }
 
     @Override
@@ -67,15 +99,15 @@ public class AuthServiceImpl implements AuthService {
         Optional<User> userOpt = userService.validateCredentials(request.getEmail(), request.getPassword());
         if (userOpt.isEmpty()) {
             log.warn("LOGIN_FAILED email={}", LoggingUtils.maskEmail(request.getEmail()));
-            throw new UnauthorizedException("Credenciales inv?lidas");
+            throw new UnauthorizedException("Credenciales inválidas");
         }
         User user = userOpt.get();
         userService.updateLastLogin(user.getId());
         auditClient.record(user.getId(), "login", null, null, null);
         log.info("LOGIN_SUCCESS userId={} email={}", user.getId(), LoggingUtils.maskEmail(user.getEmail()));
-        String token = tokenProvider.generateToken(user.getId(), user.getEmail());
+        String token = tokenProvider.generateToken(user.getId(), user.getEmail(), user.isSuperAdmin());
         String refreshToken = tokenProvider.generateRefreshToken(user.getId(), user.getEmail());
-        return AuthResponseDTO.builder().token(token).refreshToken(refreshToken).userId(user.getId()).email(user.getEmail()).name(user.getName()).emailVerified(user.isEmailVerified()).build();
+        return AuthResponseDTO.builder().token(token).refreshToken(refreshToken).userId(user.getId()).email(user.getEmail()).name(user.getName()).emailVerified(user.isEmailVerified()).superAdmin(user.isSuperAdmin()).build();
     }
 
     @Override
@@ -93,7 +125,7 @@ public class AuthServiceImpl implements AuthService {
         if (!tokenProvider.validateToken(token, user.getEmail())) {
             throw new UnauthorizedException("Token inv?lido o expirado");
         }
-        return AuthResponseDTO.builder().userId(user.getId()).email(user.getEmail()).name(user.getName()).emailVerified(user.isEmailVerified()).build();
+        return AuthResponseDTO.builder().userId(user.getId()).email(user.getEmail()).name(user.getName()).emailVerified(user.isEmailVerified()).superAdmin(user.isSuperAdmin()).build();
     }
 
     @Override
@@ -109,9 +141,9 @@ public class AuthServiceImpl implements AuthService {
             throw new UnauthorizedException("Refresh token inv?lido o expirado");
         }
         User user = userOpt.get();
-        String newToken = tokenProvider.generateToken(user.getId(), user.getEmail());
+        String newToken = tokenProvider.generateToken(user.getId(), user.getEmail(), user.isSuperAdmin());
         String newRefreshToken = tokenProvider.generateRefreshToken(user.getId(), user.getEmail());
-        return AuthResponseDTO.builder().token(newToken).refreshToken(newRefreshToken).userId(user.getId()).email(user.getEmail()).name(user.getName()).emailVerified(user.isEmailVerified()).build();
+        return AuthResponseDTO.builder().token(newToken).refreshToken(newRefreshToken).userId(user.getId()).email(user.getEmail()).name(user.getName()).emailVerified(user.isEmailVerified()).superAdmin(user.isSuperAdmin()).build();
     }
 
     @Override

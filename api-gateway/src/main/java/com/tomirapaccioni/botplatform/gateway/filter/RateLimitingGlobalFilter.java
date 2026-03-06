@@ -33,6 +33,8 @@ public class RateLimitingGlobalFilter implements GlobalFilter, Ordered {
     private static final long WINDOW_SECONDS = 60;
     private static final String PATH_LOGIN = "/api/auth/login";
     private static final String PATH_REGISTER = "/api/auth/register";
+    private static final String PATH_CHECK_EMAIL = "/api/auth/check-email";
+    private static final String PATH_REMOVE_UNVERIFIED = "/api/auth/remove-unverified";
     private static final String PATH_BOT_MESSAGE = "/api/bot/message";
 
     private final int limitLoginRegister;
@@ -58,7 +60,8 @@ public class RateLimitingGlobalFilter implements GlobalFilter, Ordered {
         String path = exchange.getRequest().getPath().value();
         String key = resolveKey(exchange.getRequest(), path);
 
-        if (PATH_LOGIN.equals(path) || PATH_REGISTER.equals(path)) {
+        if (PATH_LOGIN.equals(path) || PATH_REGISTER.equals(path)
+                || PATH_CHECK_EMAIL.equals(path) || PATH_REMOVE_UNVERIFIED.equals(path)) {
             return checkAllow(key, limitLoginRegister, loginRegisterBuckets, "login/register",
                     "Demasiados intentos de login/registro. Intente más tarde.", exchange, chain);
         }

@@ -27,6 +27,7 @@ COPY audit-service ./audit-service
 COPY knowledge-service ./knowledge-service
 COPY crm-service ./crm-service
 COPY automation-service ./automation-service
+COPY admin-service ./admin-service
 
 # -am = also make (logging-config); -pl = solo este servicio
 RUN mvn install -pl ${SERVICE_NAME} -am -DskipTests -B -q

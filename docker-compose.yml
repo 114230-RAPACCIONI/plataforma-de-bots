@@ -32,6 +32,8 @@ services:
       KNOWLEDGE_SERVICE_URL: http://knowledge-service:8091
       CRM_SERVICE_URL: http://crm-service:8092
       AUTOMATION_SERVICE_URL: http://automation-service:8093
+      ADMIN_SERVICE_URL: http://admin-service:8094
+      JWT_SECRET: ${JWT_SECRET:-devJwtSecretKeyAtLeast256BitsLongForLocalDocker}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200,http://localhost:3000}
     depends_on:
       redis:
@@ -60,6 +62,8 @@ services:
         condition: service_healthy
       automation-service:
         condition: service_healthy
+      admin-service:
+        condition: service_healthy
     networks:
       - botplatform
     healthcheck:
@@ -83,8 +87,11 @@ services:
       retries: 3
       start_period: 5s
 
-  # Bus de eventos (Fase 1). AMQP 5672; Management UI 15672 (guest/guest en dev).
+  # Bus de eventos (opcional). Sin este servicio los demás usan eventos en NoOp.
+  # Para usarlo: docker compose --profile rabbitmq up -d (y EVENTS_RABBITMQ_ENABLED=true en crm/automation).
   rabbitmq:
+    profiles:
+      - rabbitmq
     image: rabbitmq:3-management-alpine
     container_name: rabbitmq
     ports:
@@ -116,6 +123,7 @@ services:
       SERVER_PORT: 8081
       JWT_SECRET: ${JWT_SECRET:-devJwtSecretKeyAtLeast256BitsLongForLocalDocker}
       INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      H2_WEB_ALLOW_OTHERS: "true"
       AUDIT_SERVICE_URL: http://audit-service:8090
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200,http://localhost:3000}
       SUBSCRIPTION_SERVICE_URL: http://subscription-service:8084
@@ -125,10 +133,10 @@ services:
       - botplatform
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:8081/actuator/health"]
-      interval: 15s
-      timeout: 5s
-      retries: 3
-      start_period: 30s
+      interval: 10s
+      timeout: 10s
+      retries: 9
+      start_period: 70s
 
   notification-service:
     build:
@@ -435,19 +443,20 @@ services:
       RABBITMQ_PORT: 5672
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
-      EVENTS_RABBITMQ_ENABLED: ${EVENTS_RABBITMQ_ENABLED:-true}
+      # Sin RabbitMQ: false; con RabbitMQ: true. Sin depender del contenedor para que el stack arranque igual.
+      EVENTS_RABBITMQ_ENABLED: ${EVENTS_RABBITMQ_ENABLED:-false}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200,http://localhost:3000}
     depends_on:
-      rabbitmq:
+      bot-catalog-service:
         condition: service_healthy
     networks:
       - botplatform
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:8092/actuator/health"]
-      interval: 15s
-      timeout: 5s
-      retries: 3
-      start_period: 25s
+      interval: 10s
+      timeout: 10s
+      retries: 9
+      start_period: 70s
 
   automation-service:
     build:
@@ -466,13 +475,11 @@ services:
       RABBITMQ_PORT: 5672
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
-      EVENTS_RABBITMQ_ENABLED: ${EVENTS_RABBITMQ_ENABLED:-true}
+      EVENTS_RABBITMQ_ENABLED: ${EVENTS_RABBITMQ_ENABLED:-false}
       NOTIFICATION_SERVICE_URL: http://notification-service:8082
       CRM_SERVICE_URL: http://crm-service:8092
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200,http://localhost:3000}
     depends_on:
-      rabbitmq:
-        condition: service_healthy
       crm-service:
         condition: service_healthy
     networks:
@@ -483,6 +490,38 @@ services:
       timeout: 5s
       retries: 3
       start_period: 25s
+
+  admin-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: admin-service
+    container_name: admin-service
+    ports:
+      - "8094:8094"
+    environment:
+      SERVER_PORT: 8094
+      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      IDENTITY_SERVICE_URL: http://identity-service:8081
+      SUBSCRIPTION_SERVICE_URL: http://subscription-service:8084
+      BOT_CATALOG_SERVICE_URL: http://bot-catalog-service:8086
+      PAYMENT_SERVICE_URL: http://payment-service:8083
+    depends_on:
+      identity-service:
+        condition: service_healthy
+      subscription-service:
+        condition: service_healthy
+      bot-catalog-service:
+        condition: service_healthy
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8094/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
 networks:
   botplatform:

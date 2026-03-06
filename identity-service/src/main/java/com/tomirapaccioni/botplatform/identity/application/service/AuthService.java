@@ -4,6 +4,16 @@ import com.tomirapaccioni.botplatform.identity.application.dto.*;
 
 public interface AuthService {
 
+    /**
+     * Indica si el email está registrado y si ya verificó (sirve para mostrar mensajes en registro/login).
+     */
+    CheckEmailResponseDTO checkEmail(String email);
+
+    /**
+     * Elimina la cuenta si está en PENDING_VERIFICATION; así el usuario puede volver a registrarse.
+     */
+    void removeUnverifiedAccount(String email);
+
     AuthResponseDTO register(RegisterRequestDTO request);
 
     AuthResponseDTO login(LoginRequestDTO request);

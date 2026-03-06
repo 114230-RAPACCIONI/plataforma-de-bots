@@ -103,4 +103,31 @@ class PaymentControllerIntegrationTest {
 
         verify(subscriptionClient).onPaymentApproved(eq(1L), eq(SubscriptionPlan.STARTER), eq("pre123"));
     }
+
+    @Test
+    @DisplayName("Internal admin status with valid key returns configured")
+    void internalAdminStatus_withValidKey_returnsConfigured() throws Exception {
+        when(mercadoPagoClient.isConfigured()).thenReturn(true);
+
+        mockMvc.perform(get("/api/internal/admin/status")
+                        .header("X-Internal-Key", "test-internal-key"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.configured").value(true));
+    }
+
+    @Test
+    @DisplayName("Internal admin status with invalid key returns 401")
+    void internalAdminStatus_withInvalidKey_returns401() throws Exception {
+        mockMvc.perform(get("/api/internal/admin/status")
+                        .header("X-Internal-Key", "wrong-key"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Invalid or missing X-Internal-Key"));
+    }
+
+    @Test
+    @DisplayName("Internal admin status without key returns 401")
+    void internalAdminStatus_withoutKey_returns401() throws Exception {
+        mockMvc.perform(get("/api/internal/admin/status"))
+                .andExpect(status().isUnauthorized());
+    }
 }

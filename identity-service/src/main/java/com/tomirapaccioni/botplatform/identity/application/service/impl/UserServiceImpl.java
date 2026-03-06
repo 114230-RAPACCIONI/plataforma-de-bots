@@ -88,4 +88,29 @@ public class UserServiceImpl implements UserService {
         user.setPasswordHash(passwordEncoder.encode(newPlainPassword));
         userRepository.save(user);
     }
+
+    @Override
+    @Transactional
+    public void delete(User user) {
+        userRepository.delete(user);
+    }
+
+    @Override
+    @Transactional
+    public void setUserStatus(Long userId, UserStatus status) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado"));
+        user.setStatus(status);
+        userRepository.save(user);
+    }
+
+    @Override
+    @Transactional
+    public void setEmailVerified(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado"));
+        user.setStatus(UserStatus.ACTIVE);
+        user.setVerificationToken(null);
+        userRepository.save(user);
+    }
 }

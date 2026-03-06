@@ -737,9 +737,10 @@ void whenUserExceedsMessageLimit_thenReturnsLimitReached() {
 ## Largo plazo (6+ meses)
 
 1. **Multi-canal:** Adaptadores WhatsApp, Telegram, widget web.
-2. **Marketplace de integraciones:** Catálogo de integraciones preconfiguradas.
-3. **Roles y permisos:** Por organización y recurso.
-4. **CRM avanzado:** Campos personalizados, segmentos, timeline de interacciones.
+2. **Bot para personas (sin código):** Usuario que no es desarrollador y solo quiere “mi bot en WhatsApp/Telegram/Instagram”: en el dashboard, sección “Canales” o “Conectar a…”, wizard para vincular el bot a un canal (ej. pegar token de Telegram, conectar WhatsApp Business). Los mensajes entran por webhook del canal, se procesan con la misma lógica del bot y la respuesta se envía por la API del canal. Ver **IMPLEMENTATION_STEP_BY_STEP.md** § 7.
+3. **Marketplace de integraciones:** Catálogo de integraciones preconfiguradas.
+4. **Roles y permisos:** Por organización y recurso.
+5. **CRM avanzado:** Campos personalizados, segmentos, timeline de interacciones.
 
 ---
 

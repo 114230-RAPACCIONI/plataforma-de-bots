@@ -1,6 +1,6 @@
 # Guía de implementación paso a paso — Bot Platform
 
-**Objetivo:** Ejecutar en orden las correcciones y nuevas funcionalidades definidas en [FUTURE_ARCHITECTURE_PLATFORM.md](FUTURE_ARCHITECTURE_PLATFORM.md), con checklist para ir tildando lo completado.
+**Objetivo:** Ejecutar en orden las correcciones y nuevas funcionalidades definidas en [FUTURE_ARCHITECTURE_PLATFORM.md](../FUTURE_ARCHITECTURE_PLATFORM.md), con checklist para ir tildando lo completado.
 
 **Cómo usar este documento:**
 - Reemplaza `[ ]` por `[x]` cuando termines cada ítem.

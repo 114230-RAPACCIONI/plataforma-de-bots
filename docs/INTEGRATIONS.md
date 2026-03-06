@@ -64,4 +64,4 @@ Para estos conectores se prevé:
 
 ## 3. Motor de automatización (automation-service)
 
-Además de webhooks “a una URL”, la plataforma incluye un **motor de reglas** (automation-service) que puede ejecutar acciones ante eventos (ej. `message.responded`, `conversation.created`). Una de las acciones es **send_webhook**: POST a una URL con el payload del evento. Esto permite encadenar lógica (filtros por bot/canal) antes de enviar a Zapier u otro sistema. Ver [automation-service/README.md](../automation-service/README.md).
+Además de webhooks “a una URL”, la plataforma incluye un **motor de reglas** (automation-service) que puede ejecutar acciones ante eventos (ej. `message.responded`, `conversation.created`). Una de las acciones es **send_webhook**: POST a una URL con el payload del evento. Esto permite encadenar lógica (filtros por bot/canal) antes de enviar a Zapier u otro sistema. Ver [automation-service/README.md](../../automation-service/README.md).

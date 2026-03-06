@@ -2,7 +2,7 @@
 
 Referencia de API para integradores. Base URL: `https://api.tu-dominio.com` (en desarrollo: `http://localhost:8080`).
 
-Para esquemas de request/response, ejemplos y manejo de errores, ver [PLATFORM_ANALYSIS_AND_DEVELOPER_DOCUMENTATION.md](./PLATFORM_ANALYSIS_AND_DEVELOPER_DOCUMENTATION.md).
+Para esquemas de request/response, ejemplos y manejo de errores, ver [PLATFORM_ANALYSIS_AND_DEVELOPER_DOCUMENTATION.md](../PLATFORM_ANALYSIS_AND_DEVELOPER_DOCUMENTATION.md).
 
 ---
 
@@ -95,6 +95,7 @@ No mezclar JWT y API Key en la misma petición.
 | GET | /api/analytics/usage | JWT | Uso actual (mensajes, límite). |
 | GET | /api/analytics/bot/{botId} | JWT | Métricas por bot. |
 | GET | /api/analytics/conversations | JWT | Conversaciones recientes. |
+| GET | /api/analytics/conversations/{sessionId}/messages | JWT | Mensajes de una conversación (inbox). |
 
 ### Webhooks (`/api/webhooks`)
 
@@ -204,4 +205,4 @@ Respuesta estándar: `{ "code": "...", "message": "...", "timestamp": "...", "pa
 
 ---
 
-*Documentación completa: [PLATFORM_ANALYSIS_AND_DEVELOPER_DOCUMENTATION.md](./PLATFORM_ANALYSIS_AND_DEVELOPER_DOCUMENTATION.md).*
+*Documentación completa: [PLATFORM_ANALYSIS_AND_DEVELOPER_DOCUMENTATION.md](../PLATFORM_ANALYSIS_AND_DEVELOPER_DOCUMENTATION.md).*

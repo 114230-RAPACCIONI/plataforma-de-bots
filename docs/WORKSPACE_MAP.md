@@ -36,7 +36,7 @@ Resumen estructurado del repositorio: estructura raíz, microservicios, frontend
 
 ### Archivos de configuración principales
 
-- **`docker-compose.yml`** — Orquesta todos los servicios (api-gateway, redis, rabbitmq, identity, notification, api-key, bot-catalog, subscription, payment, bot-runtime, analytics, webhook, audit, knowledge). **Nota:** `automation-service` y `crm-service` están en el POM y en las rutas del gateway pero **no** aparecen como servicios en el docker-compose actual (se asume despliegue aparte o futura inclusión).
+- **`docker-compose.yml`** — Orquesta todos los servicios (api-gateway, redis, rabbitmq, identity, notification, api-key, bot-catalog, subscription, payment, bot-runtime, analytics, webhook, audit, knowledge, **crm-service**, **automation-service**).
 - **`env.example`** — Plantilla de variables de entorno (JWT, INTERNAL_KEY, CORS, RabbitMQ, BD, URLs entre servicios, Mercado Pago, etc.).
 - **`Dockerfile`** — Build multi-stage por servicio (arg `SERVICE_NAME`).
 - **`pom.xml`** (raíz) — POM padre con módulos listados arriba (sin `logging-service`; existe `logging-config` como JAR de configuración).

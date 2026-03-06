@@ -158,6 +158,60 @@ class PaymentApplicationServiceTest {
     }
 
     @Test
+    void processWebhook_paymentRejected_notifiesFailed() {
+        when(webhookValidator.validate(any(), any(), any())).thenReturn(true);
+        when(mercadoPagoClient.getPaymentStatus("pay789")).thenReturn(
+                TransactionDTO.builder().transactionId("pay789").status("REJECTED").build());
+        when(mercadoPagoClient.getPaymentMetadata("pay789"))
+                .thenReturn(Map.of("user_id", 3L, "plan", "ENTERPRISE"));
+        when(subscriptionClient.onPaymentFailed(3L, "pay789")).thenReturn(true);
+
+        Map<String, Object> payload = Map.of("type", "payment", "data", Map.of("id", "pay789"));
+        Map<String, String> result = service.processWebhook(payload, "sig", "req-id");
+
+        assertThat(result.get("status")).isEqualTo("ok");
+        verify(subscriptionClient).onPaymentFailed(3L, "pay789");
+        verify(platformEventPublisher).publish(eq(EventType.PAYMENT_FAILED), eq(3L), any());
+    }
+
+    @Test
+    void processWebhook_paymentNullDataId_returnsOkWithoutProcessing() {
+        when(webhookValidator.validate(any(), any(), any())).thenReturn(true);
+
+        Map<String, Object> payload = Map.of("type", "payment", "data", Map.of());
+        Map<String, String> result = service.processWebhook(payload, "sig", "req-id");
+
+        assertThat(result.get("status")).isEqualTo("ok");
+        verifyNoInteractions(mercadoPagoClient, subscriptionClient);
+    }
+
+    @Test
+    void processWebhook_paymentGetStatusReturnsNull_returnsOk() {
+        when(webhookValidator.validate(any(), any(), any())).thenReturn(true);
+        when(mercadoPagoClient.getPaymentStatus("pay999")).thenReturn(null);
+
+        Map<String, Object> payload = Map.of("type", "payment", "data", Map.of("id", "pay999"));
+        Map<String, String> result = service.processWebhook(payload, "sig", "req-id");
+
+        assertThat(result.get("status")).isEqualTo("ok");
+        verifyNoInteractions(subscriptionClient);
+    }
+
+    @Test
+    void processWebhook_paymentMetadataEmpty_doesNotNotify() {
+        when(webhookValidator.validate(any(), any(), any())).thenReturn(true);
+        when(mercadoPagoClient.getPaymentStatus("pay1")).thenReturn(
+                TransactionDTO.builder().transactionId("pay1").status("COMPLETED").build());
+        when(mercadoPagoClient.getPaymentMetadata("pay1")).thenReturn(Map.of());
+
+        Map<String, Object> payload = Map.of("type", "payment", "data", Map.of("id", "pay1"));
+        Map<String, String> result = service.processWebhook(payload, "sig", "req-id");
+
+        assertThat(result.get("status")).isEqualTo("ok");
+        verifyNoInteractions(subscriptionClient);
+    }
+
+    @Test
     void processWebhook_paymentUnknown_returnsOkNoNotification() {
         when(webhookValidator.validate(any(), any(), any())).thenReturn(true);
         when(mercadoPagoClient.getPaymentStatus("pay789")).thenReturn(
@@ -199,6 +253,27 @@ class PaymentApplicationServiceTest {
     void processCallback_bothNull_doesNothing() {
         service.processCallback(null, null);
         verifyNoInteractions(mercadoPagoClient, subscriptionClient);
+    }
+
+    @Test
+    void processCallback_paymentIdButStatusNull_doesNothing() {
+        when(mercadoPagoClient.getPaymentStatus("pay1")).thenReturn(null);
+
+        service.processCallback(null, "pay1");
+
+        verify(mercadoPagoClient).getPaymentStatus("pay1");
+        verifyNoInteractions(subscriptionClient);
+    }
+
+    @Test
+    void getPaymentStatus_metadataUserIdInvalid_returnsNull() {
+        TransactionDTO tx = TransactionDTO.builder().transactionId("pay1").status("COMPLETED").build();
+        when(mercadoPagoClient.getPaymentStatus("pay1")).thenReturn(tx);
+        when(mercadoPagoClient.getPaymentMetadata("pay1")).thenReturn(Map.of("user_id", "not-a-number", "plan", "STARTER"));
+
+        TransactionDTO result = service.getPaymentStatus("pay1", USER_ID);
+
+        assertThat(result).isNull();
     }
 
     @Test
@@ -288,6 +363,40 @@ class PaymentApplicationServiceTest {
 
         ReflectionTestUtils.invokeMethod(service, "processSubscriptionNotification", "pre1");
 
+        verifyNoInteractions(subscriptionClient);
+    }
+
+    @Test
+    void processSubscriptionNotification_malformedExternalRefParts_doesNotCallSubscription() {
+        when(mercadoPagoClient.getPreapprovalExternalReference("pre1")).thenReturn("user_1_only");
+
+        ReflectionTestUtils.invokeMethod(service, "processSubscriptionNotification", "pre1");
+
+        verifyNoInteractions(subscriptionClient);
+    }
+
+    @Test
+    void processSubscriptionNotification_subscriptionClientThrows_logsAndDoesNotPropagate() {
+        when(mercadoPagoClient.getPreapprovalExternalReference("pre1")).thenReturn("user_1_plan_STARTER");
+        when(subscriptionClient.onPaymentApproved(1L, SubscriptionPlan.STARTER, "pre1"))
+                .thenThrow(new RuntimeException("Subscription service unavailable"));
+
+        ReflectionTestUtils.invokeMethod(service, "processSubscriptionNotification", "pre1");
+
+        verify(subscriptionClient).onPaymentApproved(1L, SubscriptionPlan.STARTER, "pre1");
+    }
+
+    @Test
+    void processWebhook_paymentMetadataIncomplete_doesNotNotify() {
+        when(webhookValidator.validate(any(), any(), any())).thenReturn(true);
+        when(mercadoPagoClient.getPaymentStatus("pay1")).thenReturn(
+                TransactionDTO.builder().transactionId("pay1").status("COMPLETED").build());
+        when(mercadoPagoClient.getPaymentMetadata("pay1")).thenReturn(Map.of("user_id", 1L));
+
+        Map<String, Object> payload = Map.of("type", "payment", "data", Map.of("id", "pay1"));
+        Map<String, String> result = service.processWebhook(payload, "sig", "req-id");
+
+        assertThat(result.get("status")).isEqualTo("ok");
         verifyNoInteractions(subscriptionClient);
     }
 

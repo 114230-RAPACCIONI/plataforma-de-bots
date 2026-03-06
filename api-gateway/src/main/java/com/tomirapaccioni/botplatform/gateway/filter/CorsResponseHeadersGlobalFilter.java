@@ -48,10 +48,13 @@ public class CorsResponseHeadersGlobalFilter implements GlobalFilter, Ordered {
             return chain.filter(exchange);
         }
         ServerHttpResponse response = exchange.getResponse();
-        if (!response.getHeaders().containsKey("Access-Control-Allow-Origin")) {
-            response.getHeaders().add("Access-Control-Allow-Origin", origin);
-            response.getHeaders().add("Access-Control-Allow-Credentials", "true");
-        }
+        // beforeCommit: anade CORS justo antes de enviar la respuesta (despues de que el backend responda).
+        // Usar set() en lugar de add() para evitar duplicados (identity-service tambien anade CORS).
+        response.beforeCommit(() -> {
+            response.getHeaders().set("Access-Control-Allow-Origin", origin);
+            response.getHeaders().set("Access-Control-Allow-Credentials", "true");
+            return Mono.empty();
+        });
         return chain.filter(exchange);
     }
 

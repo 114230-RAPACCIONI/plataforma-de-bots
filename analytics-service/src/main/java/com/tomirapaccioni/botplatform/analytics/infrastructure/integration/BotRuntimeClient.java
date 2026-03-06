@@ -1,6 +1,9 @@
 package com.tomirapaccioni.botplatform.analytics.infrastructure.integration;
 
+import com.tomirapaccioni.botplatform.analytics.application.dto.ConversationMessageDTO;
 import com.tomirapaccioni.botplatform.analytics.application.dto.ConversationSummaryDTO;
+
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -57,6 +60,31 @@ public class BotRuntimeClient {
             }
         } catch (Exception e) {
             log.warn("Error obteniendo conversaciones de bot-runtime-service: {}", e.getMessage());
+        }
+        return List.of();
+    }
+
+    /**
+     * Mensajes de una conversación (X-Internal-Key + X-User-Id).
+     */
+    public List<ConversationMessageDTO> getConversationMessages(String sessionId, Long userId) {
+        if (!isConfigured() || sessionId == null || sessionId.isBlank() || userId == null) return List.of();
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            if (internalKey != null && !internalKey.isBlank()) {
+                headers.set("X-Internal-Key", internalKey);
+            }
+            headers.set("X-User-Id", String.valueOf(userId));
+            ResponseEntity<List<ConversationMessageDTO>> resp = restTemplate.exchange(
+                    base() + "/api/internal/conversations/" + sessionId + "/messages",
+                    HttpMethod.GET,
+                    new HttpEntity<>(headers),
+                    new ParameterizedTypeReference<>() {});
+            if (resp.getStatusCode().is2xxSuccessful() && resp.getBody() != null) {
+                return resp.getBody();
+            }
+        } catch (Exception e) {
+            log.warn("Error obteniendo mensajes de conversación: {}", e.getMessage());
         }
         return List.of();
     }

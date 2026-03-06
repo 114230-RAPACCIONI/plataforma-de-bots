@@ -54,3 +54,7 @@ Así se facilita leer los reportes y localizar fallos.
 
 - **Registro → suscripción inicial:** flujo en que identity-service registra usuario y el frontend (o un test) llama a `on-user-registered`; se debe crear la suscripción TRIAL en subscription-service y, si aplica, enviar el email de verificación. Ver 0.2.4 en la guía de implementación.
 - **Webhook de pago → suscripción activada:** payment-service recibe webhook de Mercado Pago (simulado o mock), llama a subscription-service `on-payment-approved`; la suscripción debe quedar ACTIVE. Incluir caso de idempotencia por `externalPaymentId`. Ver 0.2.5 en la guía de implementación.
+
+## Subir cobertura a 80%
+
+Para pasos concretos (qué servicios tienen umbral bajo, orden de trabajo y reglas de capas al añadir tests), ver **`docs/IMPLEMENTATION_STEP_BY_STEP.md`** — Prioridad 1.

@@ -1,6 +1,7 @@
 package com.tomirapaccioni.botplatform.runtime.application.service;
 
 import com.tomirapaccioni.botplatform.runtime.application.dto.ConversationSummaryDTO;
+import com.tomirapaccioni.botplatform.runtime.application.dto.MessageDTO;
 import com.tomirapaccioni.botplatform.runtime.domain.conversation.ConversationContext;
 import com.tomirapaccioni.botplatform.runtime.domain.conversation.Message;
 import com.tomirapaccioni.botplatform.runtime.infrastructure.persistence.ConversationContextRepository;
@@ -76,5 +77,27 @@ public class MessageServiceImpl implements MessageService {
                         .lastActivity(ctx.getLastActivity())
                         .build())
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<MessageDTO> getMessagesForSessionAndUser(String sessionId, String userId) {
+        return conversationContextRepository.findBySessionIdAndUserId(sessionId, userId)
+                .map(ctx -> {
+                    List<Message> messages = ctx.getMessages() != null ? ctx.getMessages() : List.of();
+                    return messages.stream()
+                            .sorted((a, b) -> (a.getTimestamp() != null && b.getTimestamp() != null)
+                                    ? a.getTimestamp().compareTo(b.getTimestamp())
+                                    : 0)
+                            .map(m -> MessageDTO.builder()
+                                    .id(m.getId())
+                                    .content(m.getContent())
+                                    .role(m.getRole() != null ? m.getRole().name() : null)
+                                    .sender(m.getSender())
+                                    .timestamp(m.getTimestamp())
+                                    .build())
+                            .collect(Collectors.toList());
+                })
+                .orElse(List.of());
     }
 }

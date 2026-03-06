@@ -160,6 +160,7 @@
 ## PHASE 5 — Advanced features (roadmap)
 
 - Multi-channel adapters, marketplace of integrations, roles/permissions, CRM custom fields (see PLATFORM_ANALYSIS_AND_DEVELOPER_DOCUMENTATION.md).
+- **Opción persona sin código:** Usuario que quiere un bot en WhatsApp/Telegram/Instagram sin programar: conexión de canales desde el dashboard (wizard “Conectar a WhatsApp”, etc.), misma lógica de bot, entrada/salida por APIs de cada canal. Detalle en **IMPLEMENTATION_STEP_BY_STEP.md** § 7.
 
 ---
 
@@ -265,3 +266,41 @@ All changes are backward compatible: no API or event name changes; only additive
 - **crm-page.component.spec.ts:** Unit tests (Given/When/Then) for CrmPageComponent: create, ngOnInit calls listContacts/listLeads, setTab, contacts getter from page content, displayContactName (displayName, email, fallback), error handling on listContacts failure, goToContactsPage pagination. 11 tests.
 - **automation-page.component.spec.ts:** Unit tests for AutomationPageComponent: create, ngOnInit calls listRules, openCreateModal/closeCreateModal, getTriggerLabel, rules from listRules, openDeleteModal + confirmDelete calls deleteRule, listRules error handling, deleteConfirmMessage getter. 10 tests.
 - All 21 tests pass (ng test with ChromeHeadless).
+
+---
+
+# Phase 4 implementation — COMPLETED (Analytics & Inbox)
+
+- **Analytics enhancements (intents, latency):**
+  - EventPayloadKeys: added LATENCY_MS.
+  - BotOrchestrator: measures response time, adds latencyMs to message.responded payload.
+  - UsageAggregate: added totalLatencyMs column; MessageRespondedConsumer records latency and intent.
+  - IntentStats: new entity (user_id, bot_id, aggregate_date, intent, count) for intent aggregation.
+  - UsageAggregateService: recordMessage(userId, botId, date, latencyMs, intent); getMessageCountForBotAndMonth, getTotalLatencyMsForBotAndMonth.
+  - BotAnalyticsDTO: added avgLatencyMs, topIntents (top 5 intents by count).
+  - AnalyticsApplicationService.getBotAnalytics: uses UsageAggregate for messagesThisMonth, avgLatencyMs, topIntents.
+- **Inbox API:**
+  - bot-runtime InternalController: GET /api/internal/conversations/{sessionId}/messages (X-User-Id, verifies ownership).
+  - MessageService: getMessagesForSessionAndUser; MessageDTO; ConversationContextRepository.findBySessionIdAndUserId.
+  - analytics BotRuntimeClient: getConversationMessages(sessionId, userId).
+  - analytics AnalyticsController: GET /api/analytics/conversations/{sessionId}/messages (JWT).
+- **Frontend Inbox:**
+  - inbox-page component: list of conversations, select to view messages; route /inbox; sidebar link "Inbox".
+  - analytics.service: getConversationMessages(sessionId).
+  - analytics.model: ConversationMessage, BotAnalytics.avgLatencyMs, topIntents.
+  - analytics-page: table columns for Latencia (ms) and Top intents.
+
+---
+
+# Documentación — Fuente de verdad
+
+| Documento | Uso |
+|-----------|-----|
+| **IMPLEMENTATION_REPORT.md** (este archivo) | Estado actual, gap analysis, roadmap y lo implementado por fase. |
+| **PLATFORM_ANALYSIS_AND_DEVELOPER_DOCUMENTATION.md** | Visión de producto, arquitectura, API, eventos, UX, mejores prácticas. |
+| **DEVELOPER_PORTAL_API_REFERENCE.md** | Referencia rápida de endpoints, eventos y códigos de error. |
+| **ARCHITECTURE.md** | Visión general de microservicios y flujos. |
+| **WORKSPACE_MAP.md** | Mapa del repositorio y rutas del gateway. |
+| **ERROR_HANDLING.md**, **SECURITY.md**, **EVENT_BUS_RABBITMQ.md**, **TESTING.md**, **PREPRODUCCION.md** | Referencia técnica por tema. |
+| **docs/archive/** | Documentos históricos (guías ya ejecutadas, auditorías antiguas). |
+| **IMPLEMENTATION_STEP_BY_STEP.md** | Paso a paso para funcionalidades faltantes, cobertura ≥80% y Phase 5 (RBAC, multi-canal, marketplace, CRM custom fields). |

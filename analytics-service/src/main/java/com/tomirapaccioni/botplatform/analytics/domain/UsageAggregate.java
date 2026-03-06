@@ -41,4 +41,8 @@ public class UsageAggregate {
     @Column(name = "message_count", nullable = false)
     @Builder.Default
     private Long messageCount = 0L;
+
+    @Column(name = "total_latency_ms")
+    @Builder.Default
+    private Long totalLatencyMs = 0L;
 }

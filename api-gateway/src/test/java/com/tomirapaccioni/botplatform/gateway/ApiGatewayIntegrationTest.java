@@ -33,4 +33,19 @@ class ApiGatewayIntegrationTest {
                 .exchange()
                 .expectStatus().isNotFound();
     }
+
+    @Test
+    @DisplayName("OPTIONS preflight a /api/auth/register devuelve 204 con headers CORS")
+    void corsPreflight_returns204WithCorsHeaders() {
+        webTestClient.options().uri("/api/auth/register")
+                .header("Origin", "http://localhost:4200")
+                .header("Access-Control-Request-Method", "POST")
+                .header("Access-Control-Request-Headers", "Content-Type")
+                .exchange()
+                .expectStatus().isNoContent()
+                .expectHeader().valueEquals("Access-Control-Allow-Origin", "http://localhost:4200")
+                .expectHeader().valueEquals("Access-Control-Allow-Credentials", "true")
+                .expectHeader().exists("Access-Control-Allow-Methods")
+                .expectHeader().exists("Access-Control-Allow-Headers");
+    }
 }

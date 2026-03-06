@@ -53,6 +53,7 @@ public class BotOrchestrator {
 
     public BotResponseDTO processMessage(BotRequestDTO request) {
         log.info("Procesando mensaje para bot: {}, usuario: {}", request.getBotId(), request.getUserId());
+        long startMs = System.currentTimeMillis();
 
         Optional<BotResponseDTO> authError = validateAuthorization(request.getSessionId());
         if (authError.isPresent()) return authError.get();
@@ -95,7 +96,8 @@ public class BotOrchestrator {
 
         if (actionResult.getSuccess() && actionResult.getMessage() != null) {
             persistBotResponseAndNotify(request, context, actionResult);
-            publishMessageRespondedEvent(request, context, intent);
+            long latencyMs = System.currentTimeMillis() - startMs;
+            publishMessageRespondedEvent(request, context, intent, latencyMs);
         }
 
         return BotResponseBuilder.success(context, actionResult, intentResult);
@@ -197,13 +199,14 @@ public class BotOrchestrator {
     /**
      * Publica evento message.responded al bus (RabbitMQ si está habilitado). Se mantiene además la llamada HTTP a webhook.
      */
-    private void publishMessageRespondedEvent(BotRequestDTO request, ConversationContext context, Intent intent) {
+    private void publishMessageRespondedEvent(BotRequestDTO request, ConversationContext context, Intent intent, long latencyMs) {
         Map<String, Object> payload = buildMessageProcessedPayload(request, context);
         payload.put(EventPayloadKeys.CONVERSATION_CONTEXT_ID, context.getId() != null ? String.valueOf(context.getId()) : "");
         payload.put(EventPayloadKeys.CHANNEL, payload.get("channel"));
         payload.put(EventPayloadKeys.EXTERNAL_CONTACT_ID, payload.get("external_contact_id"));
         payload.put(EventPayloadKeys.INTENT, intent != null ? intent.getName() : null);
         payload.put(EventPayloadKeys.SUCCESS, true);
+        payload.put(EventPayloadKeys.LATENCY_MS, latencyMs);
         platformEventPublisher.publish(EventType.MESSAGE_RESPONDED, securityContextProvider.getCurrentUserId(), payload);
     }
 

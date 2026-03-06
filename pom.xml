@@ -30,5 +30,6 @@
         <module>knowledge-service</module>
         <module>crm-service</module>
         <module>automation-service</module>
+        <module>admin-service</module>
     </modules>
 </project>
