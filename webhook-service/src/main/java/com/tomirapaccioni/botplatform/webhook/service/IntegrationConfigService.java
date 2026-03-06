@@ -131,20 +131,18 @@ public class IntegrationConfigService {
     }
 
     private void validateConfigForType(String type, String configJson) {
-        if (TYPE_ZAPIER.equalsIgnoreCase(type)) {
-            try {
-                Map<String, Object> map = objectMapper.readValue(configJson, MAP_TYPE);
-                if (map.get("url") == null || map.get("url").toString().isBlank()) {
-                    throw new IllegalArgumentException("Zapier config debe incluir 'url'");
-                }
-                if (map.get("events") == null || !(map.get("events") instanceof List) || ((List<?>) map.get("events")).isEmpty()) {
-                    throw new IllegalArgumentException("Zapier config debe incluir 'events' (array no vacío)");
-                }
-            } catch (IllegalArgumentException e) {
-                throw e;
-            } catch (Exception e) {
-                throw new IllegalArgumentException("Config JSON inválido: " + e.getMessage());
+        try {
+            Map<String, Object> map = objectMapper.readValue(configJson, MAP_TYPE);
+            if (map.get("url") == null || map.get("url").toString().isBlank()) {
+                throw new IllegalArgumentException("Config debe incluir 'url'");
             }
+            if (map.get("events") == null || !(map.get("events") instanceof List) || ((List<?>) map.get("events")).isEmpty()) {
+                throw new IllegalArgumentException("Config debe incluir 'events' (array no vacío)");
+            }
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Config JSON inválido: " + e.getMessage());
         }
     }
 }

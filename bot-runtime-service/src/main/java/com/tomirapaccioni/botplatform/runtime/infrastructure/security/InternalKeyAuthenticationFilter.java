@@ -62,8 +62,8 @@ public class InternalKeyAuthenticationFilter extends OncePerRequestFilter {
                     return;
                 }
             }
-            if (key != null && userIdHeader != null && !userIdHeader.isBlank()) {
-                if (internalKey == null || internalKey.isBlank() || key.equals(internalKey)) {
+            if (internalKey == null || internalKey.isBlank() || (key != null && key.equals(internalKey))) {
+                if (userIdHeader != null && !userIdHeader.isBlank()) {
                     try {
                         Long userId = Long.parseLong(userIdHeader.trim());
                         UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
@@ -71,6 +71,12 @@ public class InternalKeyAuthenticationFilter extends OncePerRequestFilter {
                         auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                         SecurityContextHolder.getContext().setAuthentication(auth);
                     } catch (NumberFormatException ignored) {}
+                } else if (request.getRequestURI() != null && request.getRequestURI().contains("/process-channel-message")) {
+                    // channel-service: userId viene en el body; el controller lo establecerá
+                    UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
+                            -1L, null, Collections.emptyList());
+                    auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                    SecurityContextHolder.getContext().setAuthentication(auth);
                 }
             }
         }
