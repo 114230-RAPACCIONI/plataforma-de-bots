@@ -33,6 +33,7 @@ services:
       CRM_SERVICE_URL: http://crm-service:8092
       AUTOMATION_SERVICE_URL: http://automation-service:8093
       ADMIN_SERVICE_URL: http://admin-service:8094
+      CHANNEL_SERVICE_URL: http://channel-service:8095
       JWT_SECRET: ${JWT_SECRET:-devJwtSecretKeyAtLeast256BitsLongForLocalDocker}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200,http://localhost:3000}
     depends_on:
@@ -63,6 +64,8 @@ services:
       automation-service:
         condition: service_healthy
       admin-service:
+        condition: service_healthy
+      channel-service:
         condition: service_healthy
     networks:
       - botplatform
@@ -522,6 +525,32 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+
+  channel-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: channel-service
+    container_name: channel-service
+    ports:
+      - "8095:8095"
+    environment:
+      SERVER_PORT: 8095
+      BOT_RUNTIME_SERVICE_URL: http://bot-runtime-service:8087
+      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      SPRING_DATASOURCE_URL: jdbc:h2:mem:channeldb
+    depends_on:
+      bot-runtime-service:
+        condition: service_healthy
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8095/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
 
 networks:
   botplatform:

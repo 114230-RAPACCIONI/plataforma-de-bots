@@ -48,6 +48,8 @@ class BotCatalogApplicationServiceTest {
     private OrganizationClient organizationClient;
     @Mock
     private WebhookClient webhookClient;
+    @Mock
+    private PermissionService permissionService;
 
     @InjectMocks
     private BotCatalogApplicationService service;
@@ -377,15 +379,19 @@ class BotCatalogApplicationServiceTest {
     }
 
     @Test
-    @DisplayName("updateBotForUser - bot de org sin MEMBER retorna empty")
-    void updateBotForUser_orgBotNoMember_returnsEmpty() {
+    @DisplayName("updateBotForUser - bot de org sin MEMBER lanza SecurityException (403)")
+    void updateBotForUser_orgBotNoMember_throwsSecurityException() {
         Bot bot = createBot(BOT_ID, 999L, ORG_ID);
         when(botRepository.findById(BOT_ID)).thenReturn(Optional.of(bot));
         when(organizationClient.isConfigured()).thenReturn(true);
         when(organizationClient.hasRoleAtLeast(ORG_ID, USER_ID, "VIEWER")).thenReturn(true);
         when(organizationClient.hasRoleAtLeast(ORG_ID, USER_ID, "MEMBER")).thenReturn(false);
+        when(permissionService.canViewBot(USER_ID, BOT_ID)).thenReturn(true);
+        when(permissionService.canEditBot(USER_ID, BOT_ID)).thenReturn(false);
 
-        assertThat(service.updateBotForUser(BOT_ID, USER_ID, "New", null, null, null, null)).isEmpty();
+        assertThatThrownBy(() -> service.updateBotForUser(BOT_ID, USER_ID, "New", null, null, null, null))
+                .isInstanceOf(SecurityException.class)
+                .hasMessageContaining("No tienes permiso");
     }
 
     @Test

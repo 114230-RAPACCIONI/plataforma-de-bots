@@ -161,6 +161,20 @@ class UserBotControllerTest {
     }
 
     @Test
+    @DisplayName("updateMyBot - SecurityException retorna 403")
+    void updateMyBot_securityException_returns403() throws Exception {
+        setAuthenticatedUser(USER_ID);
+        when(botCatalogService.updateBotForUser(eq(BOT_ID), eq(USER_ID), any(), any(), any(), any(), any()))
+                .thenThrow(new SecurityException("No tienes permiso para realizar esta acción en este bot"));
+
+        mockMvc.perform(put("/api/user/bots/" + BOT_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Updated\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("No tienes permiso para realizar esta acción en este bot"));
+    }
+
+    @Test
     @DisplayName("updateMyBot - válido retorna 200")
     void updateMyBot_valid_returns200() throws Exception {
         setAuthenticatedUser(USER_ID);
@@ -172,6 +186,18 @@ class UserBotControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Updated\"}"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("deleteMyBot - SecurityException retorna 403")
+    void deleteMyBot_securityException_returns403() throws Exception {
+        setAuthenticatedUser(USER_ID);
+        when(botCatalogService.deleteBotForUser(BOT_ID, USER_ID))
+                .thenThrow(new SecurityException("No tienes permiso para realizar esta acción en este bot"));
+
+        mockMvc.perform(delete("/api/user/bots/" + BOT_ID))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("No tienes permiso para realizar esta acción en este bot"));
     }
 
     @Test

@@ -31,6 +31,7 @@ public class BotCatalogApplicationService {
     private final AuditClient auditClient;
     private final OrganizationClient organizationClient;
     private final WebhookClient webhookClient;
+    private final PermissionService permissionService;
 
     public Optional<Bot> getBotById(String botId) {
         try {
@@ -94,10 +95,11 @@ public class BotCatalogApplicationService {
         }
     }
 
-    private boolean canEditBot(Bot bot, Long userId) {
-        if (userId == null) return false;
-        if (bot.getOrganizationId() == null) return userId.equals(bot.getUserId());
-        return organizationClient.isConfigured() && organizationClient.hasRoleAtLeast(bot.getOrganizationId(), userId, "MEMBER");
+    /** Lanza SecurityException si el usuario puede ver el bot pero no editarlo (403). */
+    private void requireEditPermission(String botId, Long userId) {
+        if (permissionService.canViewBot(userId, botId) && !permissionService.canEditBot(userId, botId)) {
+            throw new SecurityException("No tienes permiso para realizar esta acción en este bot");
+        }
     }
 
     @Transactional
@@ -148,7 +150,8 @@ public class BotCatalogApplicationService {
     public Optional<Bot> updateBotForUser(String botId, Long userId, String name, BotType type,
                                            String description, Boolean active, BotConfig config) {
         Optional<Bot> opt = getBotByIdAndUserId(botId, userId);
-        if (opt.isEmpty() || !canEditBot(opt.get(), userId)) return Optional.empty();
+        if (opt.isEmpty()) return Optional.empty();
+        requireEditPermission(botId, userId);
         Bot bot = opt.get();
         if (name != null) bot.setName(name);
         if (type != null) bot.setType(type);
@@ -163,7 +166,8 @@ public class BotCatalogApplicationService {
     @Transactional
     public boolean deleteBotForUser(String botId, Long userId) {
         Optional<Bot> opt = getBotByIdAndUserId(botId, userId);
-        if (opt.isEmpty() || !canEditBot(opt.get(), userId)) return false;
+        if (opt.isEmpty()) return false;
+        requireEditPermission(botId, userId);
         auditClient.record(userId, "delete_bot", "bot", botId, null);
         botRepository.deleteById(botId);
         return true;
@@ -172,7 +176,8 @@ public class BotCatalogApplicationService {
     @Transactional
     public Optional<Bot> setBotActiveForUser(String botId, Long userId, boolean active) {
         Optional<Bot> opt = getBotByIdAndUserId(botId, userId);
-        if (opt.isEmpty() || !canEditBot(opt.get(), userId)) return Optional.empty();
+        if (opt.isEmpty()) return Optional.empty();
+        requireEditPermission(botId, userId);
         Bot bot = opt.get();
         bot.setActive(active);
         return Optional.of(botRepository.save(bot));
@@ -182,7 +187,8 @@ public class BotCatalogApplicationService {
     @Transactional
     public Optional<BotVersion> publish(String botId, Long userId) {
         Optional<Bot> opt = getBotByIdAndUserId(botId, userId);
-        if (opt.isEmpty() || !canEditBot(opt.get(), userId)) return Optional.empty();
+        if (opt.isEmpty()) return Optional.empty();
+        requireEditPermission(botId, userId);
         Bot bot = opt.get();
         BotConfig config = bot.getConfig() != null ? bot.getConfig() : BotConfig.builder().build();
         int nextVersion = computeNextVersionNumber(botId);
@@ -205,7 +211,8 @@ public class BotCatalogApplicationService {
     @Transactional
     public boolean setPublishedVersion(String botId, Long versionId, Long userId) {
         Optional<Bot> botOpt = getBotByIdAndUserId(botId, userId);
-        if (botOpt.isEmpty() || !canEditBot(botOpt.get(), userId)) return false;
+        if (botOpt.isEmpty()) return false;
+        requireEditPermission(botId, userId);
         Optional<BotVersion> versionOpt = botVersionRepository.findByIdAndBotId(versionId, botId);
         if (versionOpt.isEmpty()) return false;
         Bot bot = botOpt.get();
