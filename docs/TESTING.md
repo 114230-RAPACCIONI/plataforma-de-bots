@@ -58,3 +58,39 @@ Así se facilita leer los reportes y localizar fallos.
 ## Subir cobertura a 80%
 
 Para pasos concretos (qué servicios tienen umbral bajo, orden de trabajo y reglas de capas al añadir tests), ver **`docs/IMPLEMENTATION_STEP_BY_STEP.md`** — Prioridad 1.
+
+## Test E2E flujo crítico
+
+El módulo **`e2e-tests`** valida el flujo completo: registro → crear bot → publicar → crear API Key → enviar mensaje vía gateway.
+
+### Requisitos
+
+- Servicios en ejecución (ej. `docker compose up -d`)
+- Esperar a que el gateway y los microservicios estén listos (health checks en verde)
+
+### Ejecución
+
+```bash
+# 1. Levantar servicios
+docker compose up -d
+
+# 2. Esperar a que estén listos (opcional: verificar http://localhost:8080/actuator/health)
+
+# 3. Ejecutar el test E2E
+mvn verify -pl e2e-tests -De2e.enabled=true
+```
+
+### Comportamiento
+
+- **Sin `-De2e.enabled=true`:** el test se omite (no falla el build).
+- **Con `-De2e.enabled=true`:** el test se ejecuta si el gateway está alcanzable en `http://localhost:8080` (configurable con `-De2e.base.url=http://...`).
+- Si el gateway no está disponible, el test se omite con un mensaje claro.
+
+### Flujo validado
+
+1. POST /api/auth/register → guardar token y userId
+2. POST /api/internal/on-user-registered (JWT) → crear suscripción inicial
+3. POST /api/user/bots (JWT) → crear bot, guardar botId
+4. POST /api/user/bots/{id}/versions/publish (JWT) → publicar versión
+5. POST /api/user/api-keys (JWT) → crear API Key, guardar key
+6. POST /api/bot/message (X-API-Key) → enviar mensaje con éxito 200
