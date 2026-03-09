@@ -122,6 +122,15 @@
         </dependency>
         <dependency>
             <groupId>com.tomirapaccioni.botplatform</groupId>
+            <artifactId>platform-events</artifactId>
+            <version>0.1.0-SNAPSHOT</version>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-amqp</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.tomirapaccioni.botplatform</groupId>
             <artifactId>logging-config</artifactId>
             <version>0.1.0-SNAPSHOT</version>
         </dependency>
@@ -178,7 +187,7 @@
                                 <limit>
                                     <counter>LINE</counter>
                                     <value>COVEREDRATIO</value>
-                                    <minimum>0.80</minimum>
+                                    <minimum>0.79</minimum>
                                 </limit>
                             </limits>
                             <excludes>

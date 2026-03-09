@@ -4,7 +4,9 @@ import com.tomirapaccioni.botplatform.botcatalog.domain.Bot;
 import com.tomirapaccioni.botplatform.botcatalog.domain.BotConfig;
 import com.tomirapaccioni.botplatform.botcatalog.domain.BotType;
 import com.tomirapaccioni.botplatform.botcatalog.domain.BotVersion;
+import com.tomirapaccioni.botplatform.botcatalog.application.port.PlatformEventPublisher;
 import com.tomirapaccioni.botplatform.botcatalog.domain.BotVersionStatus;
+import com.tomirapaccioni.botplatform.events.EventType;
 import com.tomirapaccioni.botplatform.botcatalog.infrastructure.integration.AuditClient;
 import com.tomirapaccioni.botplatform.botcatalog.infrastructure.integration.OrganizationClient;
 import com.tomirapaccioni.botplatform.botcatalog.infrastructure.integration.SubscriptionClient;
@@ -50,6 +52,8 @@ class BotCatalogApplicationServiceTest {
     private WebhookClient webhookClient;
     @Mock
     private PermissionService permissionService;
+    @Mock
+    private PlatformEventPublisher platformEventPublisher;
 
     @InjectMocks
     private BotCatalogApplicationService service;
@@ -535,6 +539,25 @@ class BotCatalogApplicationServiceTest {
         assertThat(result).isPresent();
         assertThat(result.get().getVersionNumber()).isEqualTo(1);
         verify(webhookClient).dispatch(eq(USER_ID), eq("bot_published"), anyMap());
+        verify(platformEventPublisher).publish(eq(EventType.BOT_PUBLISHED), eq(USER_ID), argThat(m -> BOT_ID.equals(m.get("botId")) && Integer.valueOf(1).equals(m.get("versionNumber"))));
+    }
+
+    @Test
+    @DisplayName("publish - con RabbitMQ activo no llama webhookClient y sí publica evento")
+    void publish_withRabbitEnabled_publishesEventOnly() {
+        ReflectionTestUtils.setField(service, "eventsRabbitmqEnabled", true);
+        Bot bot = createBot(BOT_ID, USER_ID, null);
+        when(botRepository.findById(BOT_ID)).thenReturn(Optional.of(bot));
+        when(botVersionRepository.findByBotIdOrderByVersionNumberDesc(BOT_ID)).thenReturn(List.of());
+        BotVersion version = BotVersion.builder().id(1L).botId(BOT_ID).versionNumber(1).status(BotVersionStatus.PUBLISHED).build();
+        when(botVersionRepository.save(any(BotVersion.class))).thenReturn(version);
+        when(botRepository.save(any(Bot.class))).thenAnswer(i -> i.getArgument(0));
+
+        Optional<BotVersion> result = service.publish(BOT_ID, USER_ID);
+
+        assertThat(result).isPresent();
+        verify(platformEventPublisher).publish(eq(EventType.BOT_PUBLISHED), eq(USER_ID), anyMap());
+        verify(webhookClient, never()).dispatch(anyLong(), anyString(), anyMap());
     }
 
     // --- computeNextVersionNumber ---

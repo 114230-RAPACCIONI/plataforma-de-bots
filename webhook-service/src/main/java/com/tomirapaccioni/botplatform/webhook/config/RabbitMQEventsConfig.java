@@ -2,14 +2,21 @@ package com.tomirapaccioni.botplatform.webhook.config;
 
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
+import org.springframework.amqp.core.DirectExchange;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.TopicExchange;
 import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFactory;
 import org.springframework.amqp.rabbit.connection.CachingConnectionFactory;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.amqp.rabbit.retry.RepublishMessageRecoverer;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.retry.backoff.FixedBackOffPolicy;
+import org.springframework.retry.policy.SimpleRetryPolicy;
+import org.springframework.retry.support.RetryTemplate;
+import org.springframework.amqp.rabbit.config.RetryInterceptorBuilder;
 
 /**
  * Conexión a RabbitMQ y colas para consumir eventos cuando app.events.rabbitmq.enabled=true.
@@ -24,6 +31,10 @@ public class RabbitMQEventsConfig {
 
     public static final String QUEUE_WEBHOOK_MESSAGES = "webhook.messages";
     public static final String QUEUE_WEBHOOK_SUBSCRIPTIONS = "webhook.subscriptions";
+
+    public static final String EXCHANGE_DLX = "platform.dlx";
+    public static final String ROUTING_KEY_WEBHOOK_DLQ = "webhook.failed";
+    public static final String QUEUE_WEBHOOK_DLQ = "webhook.dlq";
 
     @Bean
     public ConnectionFactory rabbitConnectionFactory(org.springframework.core.env.Environment env) {
@@ -40,10 +51,39 @@ public class RabbitMQEventsConfig {
     }
 
     @Bean
-    public SimpleRabbitListenerContainerFactory rabbitListenerContainerFactory(ConnectionFactory rabbitConnectionFactory) {
+    public RabbitTemplate rabbitTemplate(ConnectionFactory rabbitConnectionFactory) {
+        return new RabbitTemplate(rabbitConnectionFactory);
+    }
+
+    @Bean
+    public SimpleRabbitListenerContainerFactory rabbitListenerContainerFactory(ConnectionFactory rabbitConnectionFactory,
+                                                                               RabbitTemplate rabbitTemplate) {
         SimpleRabbitListenerContainerFactory factory = new SimpleRabbitListenerContainerFactory();
         factory.setConnectionFactory(rabbitConnectionFactory);
+        factory.setDefaultRequeueRejected(false);
+        RetryTemplate retryTemplate = new RetryTemplate();
+        retryTemplate.setRetryPolicy(new SimpleRetryPolicy(3));
+        FixedBackOffPolicy backOff = new FixedBackOffPolicy();
+        backOff.setBackOffPeriod(1000);
+        retryTemplate.setBackOffPolicy(backOff);
+        RepublishMessageRecoverer recoverer = new RepublishMessageRecoverer(rabbitTemplate, EXCHANGE_DLX, ROUTING_KEY_WEBHOOK_DLQ);
+        factory.setAdviceChain(RetryInterceptorBuilder.stateless().retryOperations(retryTemplate).recoverer(recoverer).build());
         return factory;
+    }
+
+    @Bean
+    public DirectExchange platformDlxExchange() {
+        return new DirectExchange(EXCHANGE_DLX, true, false);
+    }
+
+    @Bean
+    public Queue webhookDlq() {
+        return new Queue(QUEUE_WEBHOOK_DLQ, true, false, false);
+    }
+
+    @Bean
+    public Binding bindingWebhookDlq(Queue webhookDlq, DirectExchange platformDlxExchange) {
+        return BindingBuilder.bind(webhookDlq).to(platformDlxExchange).with(ROUTING_KEY_WEBHOOK_DLQ);
     }
 
     @Bean
@@ -69,6 +109,11 @@ public class RabbitMQEventsConfig {
     @Bean
     public Binding bindingMessages(Queue webhookMessagesQueue, TopicExchange platformMessagesExchange) {
         return BindingBuilder.bind(webhookMessagesQueue).to(platformMessagesExchange).with("message.responded");
+    }
+
+    @Bean
+    public Binding bindingBotPublished(Queue webhookMessagesQueue, TopicExchange platformMessagesExchange) {
+        return BindingBuilder.bind(webhookMessagesQueue).to(platformMessagesExchange).with("bot.published");
     }
 
     @Bean

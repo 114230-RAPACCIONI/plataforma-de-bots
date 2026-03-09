@@ -5,6 +5,7 @@ import com.tomirapaccioni.botplatform.botcatalog.domain.BotConfig;
 import com.tomirapaccioni.botplatform.botcatalog.domain.BotType;
 import com.tomirapaccioni.botplatform.botcatalog.domain.BotVersion;
 import com.tomirapaccioni.botplatform.botcatalog.domain.BotVersionStatus;
+import com.tomirapaccioni.botplatform.botcatalog.application.port.PlatformEventPublisher;
 import com.tomirapaccioni.botplatform.botcatalog.infrastructure.integration.AuditClient;
 import com.tomirapaccioni.botplatform.botcatalog.infrastructure.integration.OrganizationClient;
 import com.tomirapaccioni.botplatform.botcatalog.infrastructure.integration.SubscriptionClient;
@@ -15,6 +16,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.tomirapaccioni.botplatform.events.EventType;
+import org.springframework.beans.factory.annotation.Value;
 
 import java.util.List;
 import java.util.Map;
@@ -32,6 +36,10 @@ public class BotCatalogApplicationService {
     private final OrganizationClient organizationClient;
     private final WebhookClient webhookClient;
     private final PermissionService permissionService;
+    private final PlatformEventPublisher platformEventPublisher;
+
+    @Value("${app.events.rabbitmq.enabled:false}")
+    private boolean eventsRabbitmqEnabled;
 
     public Optional<Bot> getBotById(String botId) {
         try {
@@ -197,7 +205,11 @@ public class BotCatalogApplicationService {
         bot.setPublishedVersionId(version.getId());
         botRepository.save(bot);
         log.info("Bot published: botId={} version={}", botId, version.getVersionNumber());
-        webhookClient.dispatch(userId, "bot_published", Map.of("botId", botId, "versionNumber", version.getVersionNumber()));
+        Map<String, Object> payload = Map.of("botId", botId, "versionNumber", version.getVersionNumber());
+        if (!eventsRabbitmqEnabled) {
+            webhookClient.dispatch(userId, "bot_published", payload);
+        }
+        platformEventPublisher.publish(EventType.BOT_PUBLISHED, userId, payload);
         return Optional.of(version);
     }
 

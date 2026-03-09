@@ -10,7 +10,15 @@ import java.util.List;
 import java.util.Optional;
 
 public interface MessageService {
+
+    record GetOrCreateContextResult(ConversationContext context, boolean created) {}
+
     ConversationContext getOrCreateContext(String sessionId, String botId, String userId);
+
+    /**
+     * Igual que getOrCreateContext pero indica si el contexto se creó en esta llamada (para publicar conversation.created solo una vez).
+     */
+    GetOrCreateContextResult getOrCreateContextWithCreated(String sessionId, String botId, String userId);
     void addMessage(ConversationContext context, Message message);
     Optional<ConversationContext> getContextBySessionId(String sessionId);
     void updateContext(ConversationContext context);

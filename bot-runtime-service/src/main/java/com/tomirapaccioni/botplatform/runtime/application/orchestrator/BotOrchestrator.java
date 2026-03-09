@@ -28,6 +28,7 @@ import com.tomirapaccioni.botplatform.runtime.infrastructure.integration.Subscri
 import com.tomirapaccioni.botplatform.runtime.infrastructure.integration.WebhookClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -40,6 +41,9 @@ import java.util.Optional;
 @Service
 @RequiredArgsConstructor
 public class BotOrchestrator {
+
+    @Value("${app.events.rabbitmq.enabled:false}")
+    private boolean eventsRabbitmqEnabled;
 
     private final BotCatalogClient botCatalogClient;
     private final SubscriptionClient subscriptionClient;
@@ -79,11 +83,15 @@ public class BotOrchestrator {
         if (messageLimitError.isPresent()) return messageLimitError.get();
 
         String sessionId = resolveSessionId(request);
-        ConversationContext context = messageService.getOrCreateContext(sessionId, request.getBotId(), request.getUserId());
-        publishConversationCreated(request, context);
+        MessageService.GetOrCreateContextResult result = messageService.getOrCreateContextWithCreated(sessionId, request.getBotId(), request.getUserId());
+        ConversationContext context = result.context();
+        if (result.created()) {
+            publishConversationCreated(request, context);
+        }
 
         Message userMessage = buildUserMessage(request);
         messageService.addMessage(context, userMessage);
+        publishMessageReceived(request, context, request.getMessage());
 
         IntentResult intentResult = detectIntent(context, request.getMessage());
         if (!intentResult.getSuccess()) {
@@ -182,12 +190,29 @@ public class BotOrchestrator {
 
         String idempotencyKey = IdempotencyKeyGenerator.generate(request, context.getSessionId());
         subscriptionClient.recordMessage(securityContextProvider.getCurrentUserId(), idempotencyKey);
-        webhookClient.dispatch(securityContextProvider.getCurrentUserId(), "message_processed", buildMessageProcessedPayload(request, context));
+        if (!eventsRabbitmqEnabled) {
+            webhookClient.dispatch(securityContextProvider.getCurrentUserId(), "message_processed", buildMessageProcessedPayload(request, context));
+        }
+    }
+
+    /**
+     * Publica message.received para automation-service y otros consumidores.
+     */
+    private void publishMessageReceived(BotRequestDTO request, ConversationContext context, String messageContent) {
+        Long userId = securityContextProvider.getCurrentUserId();
+        if (userId == null) return;
+        Map<String, Object> payload = new HashMap<>();
+        payload.put(EventPayloadKeys.BOT_ID, request.getBotId());
+        payload.put(EventPayloadKeys.CONVERSATION_CONTEXT_ID, context.getId() != null ? String.valueOf(context.getId()) : "");
+        payload.put("sessionId", context.getSessionId());
+        payload.put("content", messageContent != null ? messageContent : "");
+        payload.put("timestamp", java.time.Instant.now().toString());
+        platformEventPublisher.publish(EventType.MESSAGE_RECEIVED, userId, payload);
     }
 
     /**
      * Publica conversation.created para que crm-service (y otros consumidores) creen/enlacen contacto y conversación.
-     * Se envía en cada mensaje; el CRM es idempotente (getOrCreateContact + linkConversation).
+     * Solo cuando el contexto es nuevo (primera interacción).
      */
     private void publishConversationCreated(BotRequestDTO request, ConversationContext context) {
         Long userId = securityContextProvider.getCurrentUserId();

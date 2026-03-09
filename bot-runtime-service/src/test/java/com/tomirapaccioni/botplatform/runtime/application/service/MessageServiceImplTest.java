@@ -71,6 +71,31 @@ class MessageServiceImplTest {
     }
 
     @Test
+    @DisplayName("getOrCreateContextWithCreated retorna created=false cuando ya existe")
+    void getOrCreateContextWithCreated_existente_retornaCreatedFalse() {
+        when(conversationContextRepository.findBySessionId("session-1")).thenReturn(Optional.of(context));
+
+        MessageService.GetOrCreateContextResult result = messageService.getOrCreateContextWithCreated("session-1", "bot-1", "user-1");
+
+        assertThat(result.context()).isEqualTo(context);
+        assertThat(result.created()).isFalse();
+        verify(conversationContextRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("getOrCreateContextWithCreated retorna created=true cuando crea nuevo")
+    void getOrCreateContextWithCreated_nuevo_retornaCreatedTrue() {
+        when(conversationContextRepository.findBySessionId("session-new")).thenReturn(Optional.empty());
+        when(conversationContextRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        MessageService.GetOrCreateContextResult result = messageService.getOrCreateContextWithCreated("session-new", "bot-1", "user-1");
+
+        assertThat(result.context().getSessionId()).isEqualTo("session-new");
+        assertThat(result.created()).isTrue();
+        verify(conversationContextRepository).save(any());
+    }
+
+    @Test
     @DisplayName("addMessage agrega mensaje y persiste")
     void addMessage_agregaYPersiste() {
         when(conversationContextRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));

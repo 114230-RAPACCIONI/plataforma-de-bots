@@ -2,16 +2,22 @@ package com.tomirapaccioni.botplatform.audit.config;
 
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
+import org.springframework.amqp.core.DirectExchange;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.TopicExchange;
+import org.springframework.amqp.rabbit.config.RetryInterceptorBuilder;
 import org.springframework.amqp.rabbit.connection.CachingConnectionFactory;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.amqp.rabbit.retry.RepublishMessageRecoverer;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
+import org.springframework.retry.backoff.FixedBackOffPolicy;
+import org.springframework.retry.policy.SimpleRetryPolicy;
+import org.springframework.retry.support.RetryTemplate;
 
 /**
  * Conexión a RabbitMQ y colas para consumir eventos cuando app.events.rabbitmq.enabled=true.
@@ -28,6 +34,10 @@ public class RabbitMQEventsConfig {
     public static final String QUEUE_AUDIT_PAYMENTS = "audit.payments";
     public static final String QUEUE_AUDIT_MESSAGES = "audit.messages";
 
+    public static final String EXCHANGE_DLX = "platform.dlx";
+    public static final String ROUTING_KEY_AUDIT_DLQ = "audit.failed";
+    public static final String QUEUE_AUDIT_DLQ = "audit.dlq";
+
     @Bean
     public ConnectionFactory rabbitConnectionFactory(Environment env) {
         String host = env.getProperty("spring.rabbitmq.host", "localhost");
@@ -43,15 +53,39 @@ public class RabbitMQEventsConfig {
     }
 
     @Bean
-    public SimpleRabbitListenerContainerFactory rabbitListenerContainerFactory(ConnectionFactory rabbitConnectionFactory) {
+    public RabbitTemplate rabbitTemplate(ConnectionFactory rabbitConnectionFactory) {
+        return new RabbitTemplate(rabbitConnectionFactory);
+    }
+
+    @Bean
+    public SimpleRabbitListenerContainerFactory rabbitListenerContainerFactory(ConnectionFactory rabbitConnectionFactory,
+                                                                             RabbitTemplate rabbitTemplate) {
         SimpleRabbitListenerContainerFactory factory = new SimpleRabbitListenerContainerFactory();
         factory.setConnectionFactory(rabbitConnectionFactory);
+        factory.setDefaultRequeueRejected(false);
+        RetryTemplate retryTemplate = new RetryTemplate();
+        retryTemplate.setRetryPolicy(new SimpleRetryPolicy(3));
+        FixedBackOffPolicy backOff = new FixedBackOffPolicy();
+        backOff.setBackOffPeriod(1000);
+        retryTemplate.setBackOffPolicy(backOff);
+        RepublishMessageRecoverer recoverer = new RepublishMessageRecoverer(rabbitTemplate, EXCHANGE_DLX, ROUTING_KEY_AUDIT_DLQ);
+        factory.setAdviceChain(RetryInterceptorBuilder.stateless().retryOperations(retryTemplate).recoverer(recoverer).build());
         return factory;
     }
 
     @Bean
-    public RabbitTemplate rabbitTemplate(ConnectionFactory rabbitConnectionFactory) {
-        return new RabbitTemplate(rabbitConnectionFactory);
+    public DirectExchange platformDlxExchange() {
+        return new DirectExchange(EXCHANGE_DLX, true, false);
+    }
+
+    @Bean
+    public Queue auditDlq() {
+        return new Queue(QUEUE_AUDIT_DLQ, true, false, false);
+    }
+
+    @Bean
+    public Binding bindingAuditDlq(Queue auditDlq, DirectExchange platformDlxExchange) {
+        return BindingBuilder.bind(auditDlq).to(platformDlxExchange).with(ROUTING_KEY_AUDIT_DLQ);
     }
 
     @Bean

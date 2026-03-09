@@ -114,17 +114,33 @@ public class SubscriptionClient {
 
     public void recordMessage(Long userId, String idempotencyKey) {
         if (!isConfigured()) return;
-        CircuitBreaker cb = circuitBreakerRegistry.circuitBreaker(CIRCUIT_BREAKER_NAME);
-        try {
-            HttpHeaders headers = withUserId(userId);
-            if (idempotencyKey != null && !idempotencyKey.isBlank()) {
-                headers.set("X-Idempotency-Key", idempotencyKey);
+        int maxAttempts = (idempotencyKey != null && !idempotencyKey.isBlank()) ? 3 : 1;
+        int attempt = 0;
+        while (attempt < maxAttempts) {
+            try {
+                attempt++;
+                HttpHeaders headers = withUserId(userId);
+                if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+                    headers.set("X-Idempotency-Key", idempotencyKey);
+                }
+                CircuitBreaker cb = circuitBreakerRegistry.circuitBreaker(CIRCUIT_BREAKER_NAME);
+                cb.executeRunnable(() ->
+                    restTemplate.exchange(base() + "/api/subscriptions/record-message?userId=" + userId,
+                            HttpMethod.POST, new HttpEntity<>(headers), Map.class));
+                return;
+            } catch (Exception e) {
+                log.warn("Error recordMessage attempt {}/{} (or circuit open): {}", attempt, maxAttempts, e.getMessage());
+                if (attempt < maxAttempts && idempotencyKey != null && !idempotencyKey.isBlank()) {
+                    try {
+                        Thread.sleep(1000);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        return;
+                    }
+                } else {
+                    return;
+                }
             }
-            cb.executeRunnable(() ->
-                restTemplate.exchange(base() + "/api/subscriptions/record-message?userId=" + userId,
-                        HttpMethod.POST, new HttpEntity<>(headers), Map.class));
-        } catch (Exception e) {
-            log.warn("Error recordMessage (or circuit open): {}", e.getMessage());
         }
     }
 }

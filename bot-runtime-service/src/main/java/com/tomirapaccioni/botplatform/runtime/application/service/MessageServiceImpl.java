@@ -25,18 +25,26 @@ public class MessageServiceImpl implements MessageService {
     @Override
     @Transactional
     public ConversationContext getOrCreateContext(String sessionId, String botId, String userId) {
-        return conversationContextRepository.findBySessionId(sessionId)
-                .orElseGet(() -> {
-                    ConversationContext ctx = ConversationContext.builder()
-                            .sessionId(sessionId)
-                            .botId(botId)
-                            .userId(userId)
-                            .startTime(LocalDateTime.now())
-                            .lastActivity(LocalDateTime.now())
-                            .state("active")
-                            .build();
-                    return conversationContextRepository.save(ctx);
-                });
+        return getOrCreateContextWithCreated(sessionId, botId, userId).context();
+    }
+
+    @Override
+    @Transactional
+    public MessageService.GetOrCreateContextResult getOrCreateContextWithCreated(String sessionId, String botId, String userId) {
+        Optional<ConversationContext> existing = conversationContextRepository.findBySessionId(sessionId);
+        if (existing.isPresent()) {
+            return new MessageService.GetOrCreateContextResult(existing.get(), false);
+        }
+        ConversationContext ctx = ConversationContext.builder()
+                .sessionId(sessionId)
+                .botId(botId)
+                .userId(userId)
+                .startTime(LocalDateTime.now())
+                .lastActivity(LocalDateTime.now())
+                .state("active")
+                .build();
+        ctx = conversationContextRepository.save(ctx);
+        return new MessageService.GetOrCreateContextResult(ctx, true);
     }
 
     @Override
