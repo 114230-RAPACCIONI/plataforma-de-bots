@@ -5,9 +5,9 @@
     logging.config: classpath:com/tomirapaccioni/botplatform/logging/logback-spring.xml
 
   Perfiles:
-  - default / dev: consola legible
-  - prod: archivo con rotación + consola
-  - docker: solo stdout en JSON (contenedores, ELK/Loki)
+  - default / dev: consola legible (pattern con correlationId, traceId, userId, botId)
+  - prod: archivo con rotación + stdout en JSON (correlationId, traceId, userId, botId, spanId, serviceName)
+  - docker: solo stdout en JSON (mismo formato que prod para ELK/Loki)
 -->
 <configuration>
     <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
@@ -45,7 +45,40 @@
         <logger name="org.hibernate.SQL" level="DEBUG"/>
     </springProfile>
 
-    <!-- ========== Perfil prod: ROLLING_FILE + CONSOLE (appender definido aquí para no generar warning en default) ========== -->
+    <!-- CONSOLE_JSON: appender reutilizable para prod y docker (stdout en JSON para ELK/Loki) -->
+    <appender name="CONSOLE_JSON" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="net.logstash.logback.encoder.LoggingEventCompositeJsonEncoder">
+            <providers>
+                <timestamp>
+                    <timeZone>UTC</timeZone>
+                    <fieldName>@timestamp</fieldName>
+                </timestamp>
+                <logLevel>
+                    <fieldName>level</fieldName>
+                </logLevel>
+                <loggerName>
+                    <fieldName>logger</fieldName>
+                </loggerName>
+                <message/>
+                <mdc>
+                    <includeMdcKeyName>correlationId</includeMdcKeyName>
+                    <includeMdcKeyName>traceId</includeMdcKeyName>
+                    <includeMdcKeyName>userId</includeMdcKeyName>
+                    <includeMdcKeyName>botId</includeMdcKeyName>
+                    <includeMdcKeyName>spanId</includeMdcKeyName>
+                </mdc>
+                <stackTrace>
+                    <fieldName>stack_trace</fieldName>
+                </stackTrace>
+                <contextName>
+                    <fieldName>service</fieldName>
+                </contextName>
+            </providers>
+            <customFields>{"serviceName":"${APP_NAME}"}</customFields>
+        </encoder>
+    </appender>
+
+    <!-- ========== Perfil prod: ROLLING_FILE + CONSOLE_JSON (logs JSON en stdout para agregación ELK/Loki) ========== -->
     <springProfile name="prod">
         <appender name="ROLLING_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
             <file>${LOG_FILE}</file>
@@ -62,7 +95,7 @@
         </appender>
         <root level="INFO">
             <appender-ref ref="ROLLING_FILE"/>
-            <appender-ref ref="CONSOLE"/>
+            <appender-ref ref="CONSOLE_JSON"/>
         </root>
         <logger name="com.tomirapaccioni" level="INFO"/>
         <logger name="org.springframework.web" level="WARN"/>
@@ -70,38 +103,8 @@
         <logger name="org.hibernate.SQL" level="WARN"/>
     </springProfile>
 
-    <!-- ========== Perfil docker: solo stdout JSON (appender definido aquí para no generar warning en default) ========== -->
+    <!-- ========== Perfil docker: solo stdout JSON (mismo appender CONSOLE_JSON que prod) ========== -->
     <springProfile name="docker">
-        <appender name="CONSOLE_JSON" class="ch.qos.logback.core.ConsoleAppender">
-            <encoder class="net.logstash.logback.encoder.LoggingEventCompositeJsonEncoder">
-                <providers>
-                    <timestamp>
-                        <timeZone>UTC</timeZone>
-                        <fieldName>@timestamp</fieldName>
-                    </timestamp>
-                    <logLevel>
-                        <fieldName>level</fieldName>
-                    </logLevel>
-                    <loggerName>
-                        <fieldName>logger</fieldName>
-                    </loggerName>
-                    <message/>
-                    <mdc>
-                        <includeMdcKeyName>correlationId</includeMdcKeyName>
-                        <includeMdcKeyName>traceId</includeMdcKeyName>
-                        <includeMdcKeyName>userId</includeMdcKeyName>
-                        <includeMdcKeyName>botId</includeMdcKeyName>
-                    </mdc>
-                    <stackTrace>
-                        <fieldName>stack_trace</fieldName>
-                    </stackTrace>
-                    <contextName>
-                        <fieldName>service</fieldName>
-                    </contextName>
-                </providers>
-                <customFields>{"service":"${APP_NAME}"}</customFields>
-            </encoder>
-        </appender>
         <root level="INFO">
             <appender-ref ref="CONSOLE_JSON"/>
         </root>

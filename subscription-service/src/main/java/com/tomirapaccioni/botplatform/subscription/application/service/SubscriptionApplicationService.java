@@ -155,6 +155,24 @@ public class SubscriptionApplicationService {
         return plan.getMessageLimit();
     }
 
+    /**
+     * Límites de rate (rpm/rpd) según el plan activo del usuario. Para el gateway.
+     */
+    public Map<String, Object> getRateLimitsForUser(Long userId) {
+        SubscriptionPlan plan = SubscriptionPlan.FREE;
+        if (userId != null) {
+            Optional<Subscription> opt = getActiveSubscription(userId);
+            if (opt.isPresent()) {
+                plan = opt.get().getPlan();
+            }
+        }
+        return Map.of(
+                "rate_limit_rpm", plan.getRateLimitRpm(),
+                "rate_limit_rpd", plan.getRateLimitRpd(),
+                "plan", plan.name()
+        );
+    }
+
     public boolean canCreateBot(Long userId, int currentBotCount) {
         Optional<Subscription> opt = getActiveSubscription(userId);
         if (opt.isEmpty()) return false;
@@ -238,8 +256,8 @@ public class SubscriptionApplicationService {
     @Transactional
     public Usage recordMessage(Long userId, String idempotencyKey) {
         if (idempotencyKey != null && !idempotencyKey.isBlank()) {
-            if (usageIdempotencyRepository.existsByIdempotencyKey(idempotencyKey)) {
-                log.debug("Idempotencia: clave {} ya procesada, no se incrementa uso", idempotencyKey);
+            if (usageIdempotencyRepository.existsByUserIdAndIdempotencyKey(userId, idempotencyKey)) {
+                log.debug("Idempotencia: userId={} clave {} ya procesada, no se incrementa uso", userId, idempotencyKey);
                 YearMonth current = YearMonth.now();
                 return usageRepository.findByUserIdAndPeriodYearAndPeriodMonth(userId, current.getYear(), current.getMonthValue())
                         .orElseThrow(() -> new IllegalStateException("Usage no encontrado para userId=" + userId));
@@ -250,7 +268,7 @@ public class SubscriptionApplicationService {
                         .userId(userId)
                         .build());
             } catch (DataIntegrityViolationException e) {
-                log.debug("Idempotencia: clave {} ya insertada por otro hilo", idempotencyKey);
+                log.debug("Idempotencia: userId={} clave {} ya insertada por otro hilo", userId, idempotencyKey);
                 YearMonth current = YearMonth.now();
                 return usageRepository.findByUserIdAndPeriodYearAndPeriodMonth(userId, current.getYear(), current.getMonthValue())
                         .orElseThrow(() -> new IllegalStateException("Usage no encontrado para userId=" + userId));

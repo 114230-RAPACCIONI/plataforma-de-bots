@@ -46,6 +46,14 @@ class CrmControllerIntegrationTest {
                 .andExpect(jsonPath("$.totalElements").value(0));
     }
 
+    @Test
+    void listCustomFields_withValidJwt_returns200() throws Exception {
+        String token = buildValidToken(100L);
+        mockMvc.perform(get("/api/crm/custom-fields").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray());
+    }
+
     private String buildValidToken(Long userId) {
         SecretKey key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
         return Jwts.builder()

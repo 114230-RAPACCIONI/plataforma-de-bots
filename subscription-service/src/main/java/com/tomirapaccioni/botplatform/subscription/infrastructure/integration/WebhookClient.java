@@ -1,5 +1,7 @@
 package com.tomirapaccioni.botplatform.subscription.infrastructure.integration;
 
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,7 +19,10 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class WebhookClient {
 
+    private static final String CIRCUIT_BREAKER_NAME = "webhook";
+
     private final RestTemplate restTemplate;
+    private final CircuitBreakerRegistry circuitBreakerRegistry;
 
     @Value("${app.webhook.url:}")
     private String webhookUrl;
@@ -42,11 +47,12 @@ public class WebhookClient {
                 "eventType", eventType,
                 "payload", payload != null ? payload : Map.of()
         );
+        CircuitBreaker cb = circuitBreakerRegistry.circuitBreaker(CIRCUIT_BREAKER_NAME);
         try {
-            restTemplate.exchange(url, HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
+            cb.executeRunnable(() -> restTemplate.exchange(url, HttpMethod.POST, new HttpEntity<>(body, headers), Map.class));
             log.debug("Webhook dispatch ok: eventType={}, userId={}", eventType, userId);
         } catch (Exception e) {
-            log.warn("Webhook dispatch error (silent): eventType={}, userId={}, error={}", eventType, userId, e.getMessage());
+            log.warn("Webhook dispatch error (or circuit open): eventType={}, userId={}, error={}", eventType, userId, e.getMessage());
         }
     }
 }

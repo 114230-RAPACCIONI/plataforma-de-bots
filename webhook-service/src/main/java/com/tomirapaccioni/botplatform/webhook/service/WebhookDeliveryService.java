@@ -18,6 +18,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -74,7 +75,11 @@ public class WebhookDeliveryService {
                     .status(DeliveryStatus.PENDING)
                     .retryCount(0)
                     .build();
-            deliveryRepository.save(delivery);
+            try {
+                deliveryRepository.save(delivery);
+            } catch (DataIntegrityViolationException e) {
+                log.trace("Idempotencia (concurrencia): entrega ya existe para eventId={} endpointId={}", eventId, ep.getId());
+            }
         }
         List<IntegrationConfig> zapierConfigs = integrationConfigService.findActiveByUserIdAndEvent(userId, "ZAPIER", eventType);
         for (IntegrationConfig ic : zapierConfigs) {

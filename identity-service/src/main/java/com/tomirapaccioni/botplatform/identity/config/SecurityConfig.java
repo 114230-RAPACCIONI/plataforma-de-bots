@@ -36,7 +36,11 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/refresh",
                                 "/api/auth/verify-email", "/api/auth/resend-verification",
                                 "/api/auth/forgot-password", "/api/auth/reset-password",
-                                "/api/auth/check-email", "/api/auth/remove-unverified").permitAll()
+                                "/api/auth/check-email", "/api/auth/remove-unverified",
+                                "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh",
+                                "/api/v1/auth/verify-email", "/api/v1/auth/resend-verification",
+                                "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password",
+                                "/api/v1/auth/check-email", "/api/v1/auth/remove-unverified").permitAll()
                         .requestMatchers("/api/internal/users/**", "/api/internal/organizations/**", "/api/internal/admin/**").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/actuator/**").permitAll()
                         .requestMatchers("/h2-console/**").permitAll()

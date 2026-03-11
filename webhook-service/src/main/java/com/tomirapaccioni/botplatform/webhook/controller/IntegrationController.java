@@ -1,10 +1,13 @@
 package com.tomirapaccioni.botplatform.webhook.controller;
 
 import com.tomirapaccioni.botplatform.webhook.domain.IntegrationConfig;
+import com.tomirapaccioni.botplatform.webhook.dto.ActivateTemplateRequestDTO;
 import com.tomirapaccioni.botplatform.webhook.dto.IntegrationConfigRequestDTO;
 import com.tomirapaccioni.botplatform.webhook.dto.IntegrationConfigResponseDTO;
+import com.tomirapaccioni.botplatform.webhook.dto.IntegrationTemplateResponseDTO;
 import com.tomirapaccioni.botplatform.webhook.dto.UpdateIntegrationRequestDTO;
 import com.tomirapaccioni.botplatform.webhook.service.IntegrationConfigService;
+import com.tomirapaccioni.botplatform.webhook.service.IntegrationTemplateService;
 import com.tomirapaccioni.botplatform.webhook.config.security.CurrentUserProvider;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -15,6 +18,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
@@ -27,6 +31,7 @@ import java.util.stream.Collectors;
 public class IntegrationController {
 
     private final IntegrationConfigService integrationConfigService;
+    private final IntegrationTemplateService templateService;
     private final CurrentUserProvider currentUserProvider;
 
     @GetMapping
@@ -93,6 +98,34 @@ public class IntegrationController {
         return integrationConfigService.delete(id, userId)
                 ? ResponseEntity.noContent().build()
                 : ResponseEntity.notFound().build();
+    }
+
+    // --- Marketplace: rutas alias (plan: GET /integrations/templates, POST /integrations/from-template/:id) ---
+
+    @GetMapping("/templates")
+    @Operation(summary = "Listar plantillas de integración disponibles (marketplace)")
+    public ResponseEntity<List<IntegrationTemplateResponseDTO>> listTemplates() {
+        return ResponseEntity.ok(templateService.listTemplates());
+    }
+
+    @GetMapping("/templates/{templateId}")
+    @Operation(summary = "Obtener plantilla por ID")
+    public ResponseEntity<IntegrationTemplateResponseDTO> getTemplate(@PathVariable Long templateId) {
+        return templateService.getTemplateById(templateId)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    @PostMapping("/from-template/{templateId}")
+    @Operation(summary = "Activar plantilla: crear integración desde plantilla (marketplace)")
+    public ResponseEntity<?> createFromTemplate(
+            @PathVariable Long templateId,
+            @Valid @RequestBody ActivateTemplateRequestDTO request) {
+        Long userId = currentUserProvider.getCurrentUserId().orElse(null);
+        if (userId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        Optional<IntegrationConfig> created = templateService.createFromTemplate(templateId, userId, request);
+        if (created.isEmpty()) return ResponseEntity.notFound().build();
+        return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(created.get()));
     }
 
     private IntegrationConfigResponseDTO toResponse(IntegrationConfig c) {

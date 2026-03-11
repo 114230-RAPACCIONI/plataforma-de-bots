@@ -12,6 +12,8 @@ import java.time.LocalDateTime;
 @Table(name = "webhook_deliveries", indexes = {
     @Index(name = "idx_delivery_endpoint_id", columnList = "endpoint_id"),
     @Index(name = "idx_delivery_status_next", columnList = "status, next_retry_at")
+}, uniqueConstraints = {
+    @UniqueConstraint(name = "uk_delivery_endpoint_event", columnNames = {"endpoint_id", "event_id"})
 })
 @Data
 @Builder

@@ -608,7 +608,14 @@ Resumen; lista completa en `env.example` y `.env.docker.example`.
 docker compose up -d --build
 ```
 
-Gateway en 8080; microservicios en 8081–8088. Frontend debe apuntar a `http://localhost:8080`.
+> **Nota:** El build de los 16 microservicios puede tardar ~10–15 min la primera vez (Maven compila cada uno). Si parece que se queda colgado, es normal: cada servicio tarda ~9 min. Para evitar saturación de CPU/RAM, usa el script:
+> ```powershell
+> .\build-docker.ps1           # Build con 2 en paralelo (recomendado)
+> .\build-docker.ps1 -Sequential  # Build secuencial si tienes poca RAM
+> ```
+> Luego `docker compose up -d`.
+
+Gateway en 8080; microservicios en 8081–8095. Frontend debe apuntar a `http://localhost:8080`.
 
 **Sin Docker:**
 

@@ -15,14 +15,14 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 /**
- * Para rutas /api/admin/** exige JWT con rol ROLE_SUPER_ADMIN.
+ * Para rutas /api/v1/admin/** exige JWT con rol ROLE_SUPER_ADMIN.
  * Si no hay token o no tiene el rol, responde 401 o 403 con CORS.
  */
 @Slf4j
 @Component
 public class SuperAdminAuthGlobalFilter implements GlobalFilter, Ordered {
 
-    private static final String ADMIN_PATH_PREFIX = "/api/admin";
+    private static final String ADMIN_PATH_PREFIX = "/api/v1/admin";
     private static final String AUTHORIZATION = "Authorization";
 
     private final String jwtSecret;

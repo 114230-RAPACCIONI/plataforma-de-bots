@@ -4,6 +4,7 @@ import com.tomirapaccioni.botplatform.crm.application.dto.ContactConversationRes
 import com.tomirapaccioni.botplatform.crm.application.dto.ContactResponse;
 import com.tomirapaccioni.botplatform.crm.application.dto.LinkConversationRequest;
 import com.tomirapaccioni.botplatform.crm.application.dto.ResolveContactRequest;
+import com.tomirapaccioni.botplatform.crm.application.dto.UpdateContactRequest;
 import com.tomirapaccioni.botplatform.crm.application.port.ContactLinkedEventPublisher;
 import com.tomirapaccioni.botplatform.crm.domain.Contact;
 import com.tomirapaccioni.botplatform.crm.domain.ContactConversation;
@@ -32,6 +33,24 @@ public class ContactApplicationService {
     private final ContactIdentifierRepository contactIdentifierRepository;
     private final ContactConversationRepository contactConversationRepository;
     private final ContactLinkedEventPublisher contactLinkedEventPublisher;
+
+    /**
+     * Actualiza un contacto del usuario (displayName, email, phone, metadata).
+     */
+    @Transactional
+    public Optional<ContactResponse> updateContact(Long contactId, Long userId, com.tomirapaccioni.botplatform.crm.application.dto.UpdateContactRequest request) {
+        if (userId == null || request == null) return Optional.empty();
+        return contactRepository.findById(contactId)
+                .filter(c -> userId.equals(c.getUserId()))
+                .map(c -> {
+                    if (request.getDisplayName() != null) c.setDisplayName(request.getDisplayName());
+                    if (request.getEmail() != null) c.setEmail(request.getEmail());
+                    if (request.getPhone() != null) c.setPhone(request.getPhone());
+                    if (request.getMetadata() != null) c.setMetadata(request.getMetadata());
+                    return contactRepository.save(c);
+                })
+                .map(this::toResponse);
+    }
 
     /**
      * Obtiene un contacto existente por (userId, botId, channel, externalId) o lo crea con los datos opcionales.

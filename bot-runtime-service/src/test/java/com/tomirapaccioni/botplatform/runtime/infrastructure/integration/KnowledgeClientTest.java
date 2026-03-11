@@ -1,5 +1,6 @@
 package com.tomirapaccioni.botplatform.runtime.infrastructure.integration;
 
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -31,7 +32,8 @@ class KnowledgeClientTest {
 
     @BeforeEach
     void setUp() {
-        client = new KnowledgeClient(restTemplate);
+        CircuitBreakerRegistry registry = CircuitBreakerRegistry.ofDefaults();
+        client = new KnowledgeClient(restTemplate, registry);
         ReflectionTestUtils.setField(client, "knowledgeServiceUrl", "http://localhost:8091");
         ReflectionTestUtils.setField(client, "internalKey", "test-key");
     }

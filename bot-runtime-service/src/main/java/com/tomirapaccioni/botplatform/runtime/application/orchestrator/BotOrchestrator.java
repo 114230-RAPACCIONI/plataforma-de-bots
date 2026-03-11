@@ -196,16 +196,17 @@ public class BotOrchestrator {
     }
 
     /**
-     * Publica message.received para automation-service y otros consumidores.
+     * Publica message.received cuando el usuario envía un mensaje al bot (antes de generar respuesta).
+     * Permite a automation-service y otros consumidores reaccionar "al recibir".
      */
     private void publishMessageReceived(BotRequestDTO request, ConversationContext context, String messageContent) {
         Long userId = securityContextProvider.getCurrentUserId();
         if (userId == null) return;
         Map<String, Object> payload = new HashMap<>();
         payload.put(EventPayloadKeys.BOT_ID, request.getBotId());
+        payload.put(EventPayloadKeys.SESSION_ID, context.getSessionId());
         payload.put(EventPayloadKeys.CONVERSATION_CONTEXT_ID, context.getId() != null ? String.valueOf(context.getId()) : "");
-        payload.put("sessionId", context.getSessionId());
-        payload.put("content", messageContent != null ? messageContent : "");
+        payload.put(EventPayloadKeys.CONTENT, messageContent != null ? messageContent : "");
         payload.put("timestamp", java.time.Instant.now().toString());
         platformEventPublisher.publish(EventType.MESSAGE_RECEIVED, userId, payload);
     }

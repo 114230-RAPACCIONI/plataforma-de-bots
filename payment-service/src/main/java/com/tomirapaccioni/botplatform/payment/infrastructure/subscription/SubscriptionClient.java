@@ -1,6 +1,8 @@
 package com.tomirapaccioni.botplatform.payment.infrastructure.subscription;
 
 import com.tomirapaccioni.botplatform.contracts.SubscriptionPlan;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,7 +23,10 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class SubscriptionClient {
 
+    private static final String CIRCUIT_BREAKER_NAME = "subscription";
+
     private final RestTemplate restTemplate;
+    private final CircuitBreakerRegistry circuitBreakerRegistry;
 
     @Value("${app.subscription.url:}")
     private String subscriptionUrl;
@@ -73,9 +78,10 @@ public class SubscriptionClient {
             headers.set("X-Internal-Key", internalKey);
         }
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(body, headers);
+        CircuitBreaker cb = circuitBreakerRegistry.circuitBreaker(CIRCUIT_BREAKER_NAME);
         for (int attempt = 1; attempt <= retryMax; attempt++) {
             try {
-                restTemplate.exchange(url, HttpMethod.POST, entity, Map.class);
+                cb.executeRunnable(() -> restTemplate.exchange(url, HttpMethod.POST, entity, Map.class));
                 return true;
             } catch (Exception e) {
                 log.warn("Intento {}/{} notificación {} a {}: {}", attempt, retryMax, desc, url, e.getMessage());

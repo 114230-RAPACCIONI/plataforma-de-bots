@@ -39,4 +39,24 @@ public enum SubscriptionPlan {
             case ENTERPRISE -> -1;
         };
     }
+
+    /** Límite de requests por minuto para rate limiting en gateway. -1 = sin límite. */
+    public int getRateLimitRpm() {
+        return switch (this) {
+            case FREE -> 60;
+            case STARTER -> 120;
+            case PROFESSIONAL -> 300;
+            case ENTERPRISE -> 1000;
+        };
+    }
+
+    /** Límite de requests por día para rate limiting en gateway. -1 = sin límite. */
+    public int getRateLimitRpd() {
+        return switch (this) {
+            case FREE -> 2_000;
+            case STARTER -> 10_000;
+            case PROFESSIONAL -> 50_000;
+            case ENTERPRISE -> -1;
+        };
+    }
 }

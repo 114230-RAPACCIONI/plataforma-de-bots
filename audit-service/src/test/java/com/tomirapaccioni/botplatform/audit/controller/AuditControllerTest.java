@@ -113,7 +113,7 @@ class AuditControllerTest {
         // When / Then
         mockMvc.perform(get("/api/audit/export").param("format", "invalid"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("Formato no válido. Use: csv, pdf o xlsx"));
+                .andExpect(jsonPath("$.detail").value("Formato no válido. Use: csv, pdf o xlsx"));
     }
 
     @Test

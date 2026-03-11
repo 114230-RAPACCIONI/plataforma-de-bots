@@ -1,5 +1,6 @@
 package com.tomirapaccioni.botplatform.gateway.filter;
 
+import com.tomirapaccioni.botplatform.gateway.client.SubscriptionRateLimitClient;
 import com.tomirapaccioni.botplatform.gateway.ratelimit.RedisRateLimitService;
 import com.tomirapaccioni.botplatform.gateway.util.GatewayResponseUtils;
 import lombok.extern.slf4j.Slf4j;
@@ -21,21 +22,21 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
 
 /**
- * Rate limiting por ruta: login, register y /api/bot/message.
- * Clave: IP (login/register), o api_key / user_id / IP (bot/message).
+ * Rate limiting por ruta: login, register y /api/v1/bot/message.
+ * Para bot/message: si hay X-User-Id (tras validar API Key), usa límite por plan desde subscription-service (caché 60s).
+ * Clave: IP (login/register), o user_id / api_key / IP (bot/message).
  * Usa Redis cuando app.rate-limit.use-redis=true; si no, in-memory.
- * Llamadas internas (X-Internal-Key sin cliente) no se limitan por este filtro.
  */
 @Slf4j
 @Component
 public class RateLimitingGlobalFilter implements GlobalFilter, Ordered {
 
     private static final long WINDOW_SECONDS = 60;
-    private static final String PATH_LOGIN = "/api/auth/login";
-    private static final String PATH_REGISTER = "/api/auth/register";
-    private static final String PATH_CHECK_EMAIL = "/api/auth/check-email";
-    private static final String PATH_REMOVE_UNVERIFIED = "/api/auth/remove-unverified";
-    private static final String PATH_BOT_MESSAGE = "/api/bot/message";
+    private static final String PATH_LOGIN = "/api/v1/auth/login";
+    private static final String PATH_REGISTER = "/api/v1/auth/register";
+    private static final String PATH_CHECK_EMAIL = "/api/v1/auth/check-email";
+    private static final String PATH_REMOVE_UNVERIFIED = "/api/v1/auth/remove-unverified";
+    private static final String PATH_BOT_MESSAGE = "/api/v1/bot/message";
 
     private final int limitLoginRegister;
     private final int limitBotMessage;
@@ -45,6 +46,9 @@ public class RateLimitingGlobalFilter implements GlobalFilter, Ordered {
 
     @Autowired(required = false)
     private RedisRateLimitService redisRateLimitService;
+
+    @Autowired(required = false)
+    private SubscriptionRateLimitClient subscriptionRateLimitClient;
 
     public RateLimitingGlobalFilter(
             @Value("${app.rate-limit.login-register:10}") int limitLoginRegister,
@@ -66,10 +70,35 @@ public class RateLimitingGlobalFilter implements GlobalFilter, Ordered {
                     "Demasiados intentos de login/registro. Intente más tarde.", exchange, chain);
         }
         if (PATH_BOT_MESSAGE.equals(path)) {
-            return checkAllow(key, limitBotMessage, botMessageBuckets, "bot/message",
-                    "Límite de mensajes excedido. Intente más tarde.", exchange, chain);
+            return resolveBotMessageLimit(exchange).flatMap(limit ->
+                    checkAllow(rateLimitKeyForBotMessage(exchange.getRequest(), key), limit, botMessageBuckets, "bot/message",
+                            "Límite de mensajes excedido. Intente más tarde.", exchange, chain));
         }
         return chain.filter(exchange);
+    }
+
+    private Mono<Integer> resolveBotMessageLimit(ServerWebExchange exchange) {
+        String userIdHeader = exchange.getRequest().getHeaders().getFirst("X-User-Id");
+        if (subscriptionRateLimitClient != null && StringUtils.hasText(userIdHeader)) {
+            try {
+                Long userId = Long.parseLong(userIdHeader.trim());
+                return subscriptionRateLimitClient.getRateLimitRpm(userId)
+                        .map(rpm -> rpm > 0 ? rpm : limitBotMessage)
+                        .defaultIfEmpty(limitBotMessage)
+                        .onErrorReturn(limitBotMessage);
+            } catch (NumberFormatException e) {
+                return Mono.just(limitBotMessage);
+            }
+        }
+        return Mono.just(limitBotMessage);
+    }
+
+    private String rateLimitKeyForBotMessage(ServerHttpRequest request, String fallbackKey) {
+        String userId = request.getHeaders().getFirst("X-User-Id");
+        if (StringUtils.hasText(userId)) {
+            return "user:" + userId.trim();
+        }
+        return fallbackKey;
     }
 
     private Mono<Void> checkAllow(String key, int limit,
@@ -133,6 +162,6 @@ public class RateLimitingGlobalFilter implements GlobalFilter, Ordered {
 
     @Override
     public int getOrder() {
-        return Ordered.HIGHEST_PRECEDENCE;
+        return Ordered.HIGHEST_PRECEDENCE + 2;
     }
 }

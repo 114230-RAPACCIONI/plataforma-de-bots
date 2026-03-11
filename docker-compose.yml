@@ -157,13 +157,14 @@ services:
       SERVER_PORT: 8082
       INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
       FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:4200}
-      # smtp = envía por Gmail/SMTP; console = solo loguea (no envía). Definir MAIL_USERNAME y MAIL_PASSWORD en .env para envío real.
+      # SMTP Gmail: auth con MAIL_USERNAME/MAIL_PASSWORD. EMAIL_FROM = nombre que ve el destinatario (ej. "noreply").
       EMAIL_MODE: ${EMAIL_MODE:-smtp}
       MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}
       MAIL_PORT: ${MAIL_PORT:-587}
-      MAIL_USERNAME: ${MAIL_USERNAME:-}
-      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
-      EMAIL_FROM: ${EMAIL_FROM:-${MAIL_USERNAME}}
+      MAIL_USERNAME: ${MAIL_USERNAME:-probandoindicadores@gmail.com}
+      MAIL_PASSWORD: "${MAIL_PASSWORD:-efgp bqod ealc mhmr}"
+      # Remitente visible: "noreply" en vez del email (formato "Nombre <email>")
+      EMAIL_FROM: ${EMAIL_FROM:-noreply <probandoindicadores@gmail.com>}
     networks:
       - botplatform
     healthcheck:
@@ -334,10 +335,10 @@ services:
       - botplatform
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:8087/actuator/health"]
-      interval: 15s
-      timeout: 5s
-      retries: 3
-      start_period: 30s
+      interval: 20s
+      timeout: 10s
+      retries: 6
+      start_period: 90s
 
   analytics-service:
     build:
@@ -468,8 +469,8 @@ services:
       SERVER_PORT: 8092
       JWT_SECRET: ${JWT_SECRET:-devJwtSecretKeyAtLeast256BitsLongForLocalDocker}
       INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
-      RABBITMQ_HOST: rabbitmq
-      RABBITMQ_PORT: 5672
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
       # Sin RabbitMQ: false; con RabbitMQ: true. Sin depender del contenedor para que el stack arranque igual.
@@ -500,8 +501,8 @@ services:
       SERVER_PORT: 8093
       JWT_SECRET: ${JWT_SECRET:-devJwtSecretKeyAtLeast256BitsLongForLocalDocker}
       INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
-      RABBITMQ_HOST: rabbitmq
-      RABBITMQ_PORT: 5672
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
       EVENTS_RABBITMQ_ENABLED: ${EVENTS_RABBITMQ_ENABLED:-false}

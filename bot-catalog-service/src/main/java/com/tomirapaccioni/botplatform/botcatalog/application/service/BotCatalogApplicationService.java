@@ -17,9 +17,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.tomirapaccioni.botplatform.events.EventPayloadKeys;
 import com.tomirapaccioni.botplatform.events.EventType;
 import org.springframework.beans.factory.annotation.Value;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -205,7 +207,10 @@ public class BotCatalogApplicationService {
         bot.setPublishedVersionId(version.getId());
         botRepository.save(bot);
         log.info("Bot published: botId={} version={}", botId, version.getVersionNumber());
-        Map<String, Object> payload = Map.of("botId", botId, "versionNumber", version.getVersionNumber());
+        Map<String, Object> payload = new HashMap<>();
+        payload.put(EventPayloadKeys.BOT_ID, botId);
+        payload.put(EventPayloadKeys.VERSION_ID, version.getId());
+        payload.put("versionNumber", version.getVersionNumber());
         if (!eventsRabbitmqEnabled) {
             webhookClient.dispatch(userId, "bot_published", payload);
         }

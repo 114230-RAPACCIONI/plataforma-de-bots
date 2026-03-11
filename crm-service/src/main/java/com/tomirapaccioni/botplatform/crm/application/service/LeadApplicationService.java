@@ -57,6 +57,7 @@ public class LeadApplicationService {
                 .map(lead -> {
                     if (request.getStage() != null) lead.setStage(request.getStage());
                     if (request.getAssignedTo() != null) lead.setAssignedTo(request.getAssignedTo());
+                    if (request.getMetadata() != null) lead.setMetadata(request.getMetadata());
                     return leadRepository.save(lead);
                 })
                 .map(this::toResponse);

@@ -1,5 +1,7 @@
 package com.tomirapaccioni.botplatform.subscription.infrastructure.integration;
 
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,7 +19,10 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class NotificationClient {
 
+    private static final String CIRCUIT_BREAKER_NAME = "notification";
+
     private final RestTemplate restTemplate;
+    private final CircuitBreakerRegistry circuitBreakerRegistry;
 
     @Value("${app.notification.url:}")
     private String notificationUrl;
@@ -59,17 +64,20 @@ public class NotificationClient {
 
     private boolean post(String path, Map<String, Object> body) {
         if (notificationUrl == null || notificationUrl.isBlank()) return false;
+        CircuitBreaker cb = circuitBreakerRegistry.circuitBreaker(CIRCUIT_BREAKER_NAME);
         try {
-            String url = notificationUrl.trim().replaceAll("/$", "") + "/api/notifications/" + path;
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            if (internalKey != null && !internalKey.isBlank()) {
-                headers.set("X-Internal-Key", internalKey);
-            }
-            restTemplate.exchange(url, HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
-            return true;
+            return Boolean.TRUE.equals(cb.executeSupplier(() -> {
+                String url = notificationUrl.trim().replaceAll("/$", "") + "/api/notifications/" + path;
+                HttpHeaders headers = new HttpHeaders();
+                headers.setContentType(MediaType.APPLICATION_JSON);
+                if (internalKey != null && !internalKey.isBlank()) {
+                    headers.set("X-Internal-Key", internalKey);
+                }
+                restTemplate.exchange(url, HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
+                return true;
+            }));
         } catch (Exception e) {
-            log.warn("Error enviando notificación {}: {}", path, e.getMessage());
+            log.warn("Error enviando notificación {} (or circuit open): {}", path, e.getMessage());
             return false;
         }
     }

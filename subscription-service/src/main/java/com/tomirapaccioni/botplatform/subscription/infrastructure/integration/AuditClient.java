@@ -1,5 +1,7 @@
 package com.tomirapaccioni.botplatform.subscription.infrastructure.integration;
 
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,7 +20,10 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AuditClient {
 
+    private static final String CIRCUIT_BREAKER_NAME = "audit";
+
     private final RestTemplate restTemplate;
+    private final CircuitBreakerRegistry circuitBreakerRegistry;
 
     @Value("${app.audit.url:}")
     private String auditServiceUrl;
@@ -37,10 +42,11 @@ public class AuditClient {
         if (resourceType != null) body.put("resourceType", resourceType);
         if (resourceId != null) body.put("resourceId", resourceId);
         if (metadata != null) body.put("metadata", metadata);
+        CircuitBreaker cb = circuitBreakerRegistry.circuitBreaker(CIRCUIT_BREAKER_NAME);
         try {
-            restTemplate.postForEntity(url, new HttpEntity<>(body, headers), Map.class);
+            cb.executeRunnable(() -> restTemplate.postForEntity(url, new HttpEntity<>(body, headers), Map.class));
         } catch (Exception e) {
-            log.debug("Audit record failed: action={} error={}", action, e.getMessage());
+            log.debug("Audit record failed (or circuit open): action={} error={}", action, e.getMessage());
         }
     }
 }

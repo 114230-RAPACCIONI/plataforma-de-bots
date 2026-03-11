@@ -1,6 +1,8 @@
 package com.tomirapaccioni.botplatform.payment.infrastructure.identity;
 
 import com.tomirapaccioni.botplatform.payment.application.dto.MeResponseDTO;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,7 +20,10 @@ import org.springframework.web.client.RestTemplate;
 @RequiredArgsConstructor
 public class IdentityClient {
 
+    private static final String CIRCUIT_BREAKER_NAME = "identity";
+
     private final RestTemplate restTemplate;
+    private final CircuitBreakerRegistry circuitBreakerRegistry;
 
     @Value("${app.identity.url:}")
     private String identityUrl;
@@ -28,15 +33,17 @@ public class IdentityClient {
             log.warn("app.identity.url no configurado");
             return null;
         }
+        CircuitBreaker cb = circuitBreakerRegistry.circuitBreaker(CIRCUIT_BREAKER_NAME);
         try {
-            String url = identityUrl.trim().replaceAll("/$", "") + "/api/auth/me";
-            HttpHeaders headers = new HttpHeaders();
-            headers.set("Authorization", bearerToken != null && bearerToken.startsWith("Bearer ") ? bearerToken : "Bearer " + bearerToken);
-            HttpEntity<Void> entity = new HttpEntity<>(headers);
-            MeResponseDTO body = restTemplate.exchange(url, HttpMethod.GET, entity, MeResponseDTO.class).getBody();
-            return body;
+            return cb.executeSupplier(() -> {
+                String url = identityUrl.trim().replaceAll("/$", "") + "/api/auth/me";
+                HttpHeaders headers = new HttpHeaders();
+                headers.set("Authorization", bearerToken != null && bearerToken.startsWith("Bearer ") ? bearerToken : "Bearer " + bearerToken);
+                HttpEntity<Void> entity = new HttpEntity<>(headers);
+                return restTemplate.exchange(url, HttpMethod.GET, entity, MeResponseDTO.class).getBody();
+            });
         } catch (Exception e) {
-            log.warn("Error llamando a identity /me: {}", e.getMessage());
+            log.warn("Error llamando a identity /me (or circuit open): {}", e.getMessage());
             return null;
         }
     }

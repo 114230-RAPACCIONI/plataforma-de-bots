@@ -31,6 +31,9 @@ COPY admin-service ./admin-service
 COPY channel-service ./channel-service
 COPY e2e-tests ./e2e-tests
 
+# Instalar primero artefactos compartidos para evitar DependencyResolutionException en Docker
+RUN mvn install -pl platform-api-contracts,platform-events,logging-config -am -DskipTests -B -q
+
 # -am = also make (logging-config); -pl = solo este servicio
 RUN mvn install -pl ${SERVICE_NAME} -am -DskipTests -B -q
 

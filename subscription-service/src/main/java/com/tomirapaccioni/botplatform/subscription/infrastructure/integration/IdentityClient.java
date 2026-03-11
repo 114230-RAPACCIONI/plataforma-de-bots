@@ -1,5 +1,7 @@
 package com.tomirapaccioni.botplatform.subscription.infrastructure.integration;
 
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,7 +19,10 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class IdentityClient {
 
+    private static final String CIRCUIT_BREAKER_NAME = "identity";
+
     private final RestTemplate restTemplate;
+    private final CircuitBreakerRegistry circuitBreakerRegistry;
 
     @Value("${app.identity.url:}")
     private String identityUrl;
@@ -30,26 +35,30 @@ public class IdentityClient {
             log.warn("app.identity.url no configurado");
             return null;
         }
+        CircuitBreaker cb = circuitBreakerRegistry.circuitBreaker(CIRCUIT_BREAKER_NAME);
         try {
-            String url = identityUrl.trim().replaceAll("/$", "") + "/api/internal/users/" + userId;
-            HttpHeaders headers = new HttpHeaders();
-            if (internalKey != null && !internalKey.isBlank()) {
-                headers.set("X-Internal-Key", internalKey);
-            }
-            @SuppressWarnings("unchecked")
-            ResponseEntity<Map> resp = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(headers), Map.class);
-            if (resp.getStatusCode().is2xxSuccessful() && resp.getBody() != null) {
-                Map<String, Object> body = resp.getBody();
-                UserInfo info = new UserInfo();
-                info.id = body.get("id") != null ? ((Number) body.get("id")).longValue() : null;
-                info.email = (String) body.get("email");
-                info.name = (String) body.get("name");
-                return info;
-            }
+            return cb.executeSupplier(() -> {
+                String url = identityUrl.trim().replaceAll("/$", "") + "/api/internal/users/" + userId;
+                HttpHeaders headers = new HttpHeaders();
+                if (internalKey != null && !internalKey.isBlank()) {
+                    headers.set("X-Internal-Key", internalKey);
+                }
+                @SuppressWarnings("unchecked")
+                ResponseEntity<Map> resp = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(headers), Map.class);
+                if (resp.getStatusCode().is2xxSuccessful() && resp.getBody() != null) {
+                    Map<String, Object> body = resp.getBody();
+                    UserInfo info = new UserInfo();
+                    info.id = body.get("id") != null ? ((Number) body.get("id")).longValue() : null;
+                    info.email = (String) body.get("email");
+                    info.name = (String) body.get("name");
+                    return info;
+                }
+                return null;
+            });
         } catch (Exception e) {
-            log.warn("Error obteniendo usuario {} de identity: {}", userId, e.getMessage());
+            log.warn("Error obteniendo usuario {} de identity (or circuit open): {}", userId, e.getMessage());
+            return null;
         }
-        return null;
     }
 
     public static class UserInfo {

@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
  */
 @Entity
 @Table(name = "usage_idempotency", uniqueConstraints = {
-    @UniqueConstraint(name = "uk_usage_idempotency_key", columnNames = {"idempotency_key"})
+    @UniqueConstraint(name = "uk_usage_user_idempotency", columnNames = {"user_id", "idempotency_key"})
 })
 @Data
 @Builder
@@ -26,7 +26,7 @@ public class UsageIdempotencyRecord {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "idempotency_key", nullable = false, unique = true, length = 255)
+    @Column(name = "idempotency_key", nullable = false, length = 255)
     private String idempotencyKey;
 
     @Column(name = "user_id", nullable = false)
