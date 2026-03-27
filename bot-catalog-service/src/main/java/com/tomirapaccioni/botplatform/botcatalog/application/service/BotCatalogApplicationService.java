@@ -15,6 +15,7 @@ import com.tomirapaccioni.botplatform.botcatalog.infrastructure.persistence.BotV
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.tomirapaccioni.botplatform.events.EventPayloadKeys;
@@ -112,7 +113,7 @@ public class BotCatalogApplicationService {
         }
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     public Bot createBotForUser(Long userId, String botId, String name, BotType type,
                                 String description, Boolean active, BotConfig config, Long organizationId) {
         validateCreateBotRequest(userId, botId, organizationId);
@@ -132,7 +133,7 @@ public class BotCatalogApplicationService {
         if (organizationId != null && (!organizationClient.isConfigured() || !organizationClient.hasRoleAtLeast(organizationId, userId, "MEMBER"))) {
             throw new SecurityException("No tienes permiso para crear bots en esta organización");
         }
-        int currentCount = getBotsByUserId(userId, null).size();
+        int currentCount = Math.toIntExact(botRepository.countByUserId(userId));
         if (!subscriptionClient.canCreateBot(userId, currentCount)) {
             throw new IllegalStateException(
                     "Has alcanzado el límite de bots de tu plan. Actualizá tu suscripción para crear más bots.");

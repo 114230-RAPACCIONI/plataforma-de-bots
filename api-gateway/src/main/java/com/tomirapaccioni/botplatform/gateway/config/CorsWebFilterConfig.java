@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -29,7 +30,7 @@ public class CorsWebFilterConfig {
     private static final String ALLOWED_HEADERS = "Authorization, Content-Type, X-API-Key, X-Requested-With, Accept, Origin";
 
     @Bean
-    @org.springframework.core.annotation.Order(Ordered.HIGHEST_PRECEDENCE)
+    @Order(Ordered.HIGHEST_PRECEDENCE)
     public WebFilter corsPreflightWebFilter(
             @Value("${CORS_ALLOWED_ORIGINS:http://localhost:4200,http://localhost:3000,http://localhost:5173,http://127.0.0.1:4200}") String allowedOriginsCommaSeparated) {
         Set<String> allowed = allowedOriginsCommaSeparated != null && !allowedOriginsCommaSeparated.isBlank()

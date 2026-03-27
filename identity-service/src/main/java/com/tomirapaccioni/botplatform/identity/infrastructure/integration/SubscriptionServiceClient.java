@@ -52,11 +52,10 @@ public class SubscriptionServiceClient {
         }
         try {
             HttpEntity<Map<String, Long>> entity = new HttpEntity<>(Map.of("userId", userId), internalHeaders());
-            ResponseEntity<Map> resp = restTemplate.exchange(
+            ResponseEntity<Void> resp = restTemplate.postForEntity(
                     base() + "/api/internal/create-initial",
-                    HttpMethod.POST,
                     entity,
-                    Map.class);
+                    Void.class);
             if (resp.getStatusCode().is2xxSuccessful()) {
                 log.info("Suscripción inicial creada para userId={}", userId);
                 return true;
@@ -64,6 +63,39 @@ public class SubscriptionServiceClient {
             return false;
         } catch (Exception e) {
             log.warn("Error creando suscripción inicial en subscription-service: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Activa o actualiza el plan del usuario en subscription-service (flujo interno).
+     */
+    public boolean activatePlan(Long userId, String plan, String externalPaymentId) {
+        if (!isConfigured()) {
+            log.warn("subscription-service URL no configurada; no se puede activar plan");
+            return false;
+        }
+        if (plan == null || plan.isBlank()) {
+            log.warn("Plan inválido para activar suscripción: '{}'", plan);
+            return false;
+        }
+        try {
+            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(Map.of(
+                    "userId", userId,
+                    "plan", plan.trim().toUpperCase(),
+                    "externalPaymentId", externalPaymentId != null ? externalPaymentId : "seed"
+            ), internalHeaders());
+            ResponseEntity<Void> resp = restTemplate.postForEntity(
+                    base() + "/api/internal/on-payment-approved",
+                    entity,
+                    Void.class);
+            if (resp.getStatusCode().is2xxSuccessful()) {
+                log.info("Plan {} activado para userId={}", plan, userId);
+                return true;
+            }
+            return false;
+        } catch (Exception e) {
+            log.warn("Error activando plan {} para userId={}: {}", plan, userId, e.getMessage());
             return false;
         }
     }

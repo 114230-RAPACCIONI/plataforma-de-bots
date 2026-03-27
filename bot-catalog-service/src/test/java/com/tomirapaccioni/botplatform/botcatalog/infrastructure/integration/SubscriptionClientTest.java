@@ -70,9 +70,21 @@ class SubscriptionClientTest {
     }
 
     @Test
-    @DisplayName("canCreateBot - excepción retorna true (fail-open)")
-    void canCreateBot_exception_returnsTrue() {
+    @DisplayName("canCreateBot - excepción con fail-open=false retorna false")
+    void canCreateBot_exception_failOpenFalse_returnsFalse() {
         ReflectionTestUtils.setField(client, "subscriptionUrl", "http://subscription");
+        ReflectionTestUtils.setField(client, "botLimitFailOpen", false);
+        when(restTemplate.exchange(anyString(), eq(HttpMethod.GET), any(), eq(Map.class)))
+                .thenThrow(new RuntimeException("Service unavailable"));
+
+        assertThat(client.canCreateBot(1L, 5)).isFalse();
+    }
+
+    @Test
+    @DisplayName("canCreateBot - excepción con fail-open=true retorna true (solo dev)")
+    void canCreateBot_exception_failOpenTrue_returnsTrue() {
+        ReflectionTestUtils.setField(client, "subscriptionUrl", "http://subscription");
+        ReflectionTestUtils.setField(client, "botLimitFailOpen", true);
         when(restTemplate.exchange(anyString(), eq(HttpMethod.GET), any(), eq(Map.class)))
                 .thenThrow(new RuntimeException("Service unavailable"));
 

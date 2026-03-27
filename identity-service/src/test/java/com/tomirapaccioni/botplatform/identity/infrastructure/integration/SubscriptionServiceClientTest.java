@@ -5,12 +5,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.RestTemplate;
-
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
@@ -43,8 +40,8 @@ class SubscriptionServiceClientTest {
 
     @Test
     void createInitialSubscription_whenConfiguredAndSuccess_returnsTrue() {
-        when(restTemplate.exchange(anyString(), eq(HttpMethod.POST), any(), eq(Map.class)))
-                .thenReturn(ResponseEntity.ok(Map.of()));
+        when(restTemplate.postForEntity(anyString(), any(), eq(Void.class)))
+                .thenReturn(ResponseEntity.ok().build());
 
         boolean result = client.createInitialSubscription(1L);
 

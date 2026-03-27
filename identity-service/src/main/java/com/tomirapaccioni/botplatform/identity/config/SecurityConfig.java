@@ -33,18 +33,13 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/refresh",
-                                "/api/auth/verify-email", "/api/auth/resend-verification",
-                                "/api/auth/forgot-password", "/api/auth/reset-password",
-                                "/api/auth/check-email", "/api/auth/remove-unverified",
-                                "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh",
-                                "/api/v1/auth/verify-email", "/api/v1/auth/resend-verification",
-                                "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password",
-                                "/api/v1/auth/check-email", "/api/v1/auth/remove-unverified").permitAll()
+                        // Requieren JWT (ir antes del permitAll de /api/auth/**)
+                        .requestMatchers("/api/auth/me", "/api/auth/change-password", "/api/internal/on-user-registered").authenticated()
+                        // Rutas públicas de auth (vía gateway /api/v1/auth/* o directo /api/auth/*)
+                        .requestMatchers("/api/auth/**", "/api/v1/auth/**").permitAll()
                         .requestMatchers("/api/internal/users/**", "/api/internal/organizations/**", "/api/internal/admin/**").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/actuator/**").permitAll()
                         .requestMatchers("/h2-console/**").permitAll()
-                        .requestMatchers("/api/auth/me", "/api/internal/on-user-registered").authenticated()
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(session -> session

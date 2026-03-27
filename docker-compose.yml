@@ -2,6 +2,9 @@
 # Uso: docker compose up -d
 # El frontend apunta a http://localhost:8080 (gateway). El gateway enruta a cada microservicio.
 # Requiere: Docker y Docker Compose v2
+#
+# Build sin agotar RAM (varios mvn en paralelo → OOM): docker compose build --parallel 1
+# O: ./scripts/docker-build-lowmem.sh
 
 services:
   api-gateway:
@@ -127,6 +130,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-devJwtSecretKeyAtLeast256BitsLongForLocalDocker}
       INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
       H2_WEB_ALLOW_OTHERS: "true"
+      APP_SEED_DEMO_USERS_ENABLED: "true"
       AUDIT_SERVICE_URL: http://audit-service:8090
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200,http://localhost:3000}
       SUBSCRIPTION_SERVICE_URL: http://subscription-service:8084

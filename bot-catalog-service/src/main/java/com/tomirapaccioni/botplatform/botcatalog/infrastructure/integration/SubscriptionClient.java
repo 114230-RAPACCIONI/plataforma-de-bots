@@ -25,6 +25,13 @@ public class SubscriptionClient {
     @Value("${app.internal.key:}")
     private String internalKey;
 
+    /**
+     * Si es true y subscription-service falla (red, timeout, 5xx al propagar excepción), se permite crear bot.
+     * Por defecto false (fail-closed): sin verificación fiable no se crea bot (evita bypass del límite por plan).
+     */
+    @Value("${app.subscription.bot-limit.fail-open:false}")
+    private boolean botLimitFailOpen;
+
     public boolean isConfigured() {
         return subscriptionUrl != null && !subscriptionUrl.isBlank();
     }
@@ -42,7 +49,8 @@ public class SubscriptionClient {
 
     /**
      * Consulta al subscription-service si el usuario puede crear un bot más (según límite del plan).
-     * Si el servicio no responde (I/O error, timeout), se permite crear (fail-open) para no bloquear en dev o caídas temporales.
+     * Ante error de red/timeout: por defecto no permite crear (fail-closed). Activar
+     * {@code app.subscription.bot-limit.fail-open=true} solo en entornos donde aceptes ese riesgo.
      */
     public boolean canCreateBot(Long userId, int currentBotCount) {
         if (!isConfigured()) return true; // Sin subscription configurado: permitir (compatibilidad)
@@ -57,8 +65,12 @@ public class SubscriptionClient {
                 return Boolean.TRUE.equals(r.getBody().get("allowed"));
             return false; // Respuesta 4xx/5xx: no permitir
         } catch (Exception e) {
-            log.warn("Error canCreateBot userId={} count={} (subscription-service no disponible?): {}. Permitido crear bot (fail-open).", userId, currentBotCount, e.getMessage());
-            return true; // Fail-open: si no se puede verificar, permitir (evita Forbidden cuando subscription está caído)
+            if (botLimitFailOpen) {
+                log.warn("Error canCreateBot userId={} count={}: {}. fail-open=true → se permite crear.", userId, currentBotCount, e.getMessage());
+                return true;
+            }
+            log.warn("Error canCreateBot userId={} count={}: {}. fail-open=false → NO se permite crear (límite por plan).", userId, currentBotCount, e.getMessage());
+            return false;
         }
     }
 }

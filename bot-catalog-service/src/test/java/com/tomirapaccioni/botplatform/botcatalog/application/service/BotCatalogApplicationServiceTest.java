@@ -66,6 +66,7 @@ class BotCatalogApplicationServiceTest {
     void setUp() {
         when(organizationClient.isConfigured()).thenReturn(false);
         when(subscriptionClient.canCreateBot(anyLong(), anyInt())).thenReturn(true);
+        when(botRepository.countByUserId(anyLong())).thenReturn(0L);
     }
 
     // --- getBotById ---
@@ -281,8 +282,7 @@ class BotCatalogApplicationServiceTest {
     @Test
     @DisplayName("validateCreateBotRequest - límite de suscripción lanza IllegalStateException")
     void validateCreateBotRequest_subscriptionLimit_throws() {
-        when(botRepository.findByUserIdAndOrganizationIdIsNull(USER_ID))
-                .thenReturn(List.of(createBot("b1", USER_ID, null), createBot("b2", USER_ID, null)));
+        when(botRepository.countByUserId(USER_ID)).thenReturn(2L);
         when(subscriptionClient.canCreateBot(USER_ID, 2)).thenReturn(false);
 
         assertThatThrownBy(() -> ReflectionTestUtils.invokeMethod(service, "validateCreateBotRequest", USER_ID, BOT_ID, (Long) null))
@@ -291,9 +291,21 @@ class BotCatalogApplicationServiceTest {
     }
 
     @Test
+    @DisplayName("validateCreateBotRequest - usa total de bots del usuario (incluye organización)")
+    void validateCreateBotRequest_usesTotalOwnedBots_includingOrganization() {
+        when(botRepository.countByUserId(USER_ID)).thenReturn(3L);
+        when(subscriptionClient.canCreateBot(USER_ID, 3)).thenReturn(true);
+        when(botRepository.existsById(BOT_ID)).thenReturn(false);
+
+        ReflectionTestUtils.invokeMethod(service, "validateCreateBotRequest", USER_ID, BOT_ID, (Long) null);
+
+        verify(subscriptionClient).canCreateBot(USER_ID, 3);
+    }
+
+    @Test
     @DisplayName("validateCreateBotRequest - bot ya existe lanza IllegalArgumentException")
     void validateCreateBotRequest_botExists_throws() {
-        when(botRepository.findByUserIdAndOrganizationIdIsNull(USER_ID)).thenReturn(List.of());
+        when(botRepository.countByUserId(USER_ID)).thenReturn(0L);
         when(subscriptionClient.canCreateBot(USER_ID, 0)).thenReturn(true);
         when(botRepository.existsById(BOT_ID)).thenReturn(true);
 
@@ -307,7 +319,7 @@ class BotCatalogApplicationServiceTest {
     @Test
     @DisplayName("createBotForUser - personal crea correctamente")
     void createBotForUser_personal_createsSuccessfully() {
-        when(botRepository.findByUserIdAndOrganizationIdIsNull(USER_ID)).thenReturn(List.of());
+        when(botRepository.countByUserId(USER_ID)).thenReturn(0L);
         when(botRepository.existsById(BOT_ID)).thenReturn(false);
         Bot saved = createBot(BOT_ID, USER_ID, null);
         when(botRepository.save(any(Bot.class))).thenReturn(saved);
@@ -328,7 +340,7 @@ class BotCatalogApplicationServiceTest {
     @Test
     @DisplayName("createBotForUser - config null usa default")
     void createBotForUser_nullConfig_usesDefault() {
-        when(botRepository.findByUserIdAndOrganizationIdIsNull(USER_ID)).thenReturn(List.of());
+        when(botRepository.countByUserId(USER_ID)).thenReturn(0L);
         when(botRepository.existsById(BOT_ID)).thenReturn(false);
         when(botRepository.save(any(Bot.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -345,7 +357,7 @@ class BotCatalogApplicationServiceTest {
     void createBotForUser_withOrganization_createsInOrg() {
         when(organizationClient.isConfigured()).thenReturn(true);
         when(organizationClient.hasRoleAtLeast(ORG_ID, USER_ID, "MEMBER")).thenReturn(true);
-        when(botRepository.findByUserIdAndOrganizationIdIsNull(USER_ID)).thenReturn(List.of());
+        when(botRepository.countByUserId(USER_ID)).thenReturn(0L);
         when(botRepository.existsById(BOT_ID)).thenReturn(false);
         Bot saved = createBot(BOT_ID, USER_ID, ORG_ID);
         when(botRepository.save(any(Bot.class))).thenReturn(saved);

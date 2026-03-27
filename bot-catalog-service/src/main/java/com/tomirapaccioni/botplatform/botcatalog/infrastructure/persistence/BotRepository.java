@@ -21,6 +21,8 @@ public interface BotRepository extends JpaRepository<Bot, String> {
 
     List<Bot> findByUserIdAndOrganizationIdIsNull(Long userId);
 
+    long countByUserId(Long userId);
+
     List<Bot> findByOrganizationId(Long organizationId);
 
     Optional<Bot> findByIdAndUserId(String botId, Long userId);

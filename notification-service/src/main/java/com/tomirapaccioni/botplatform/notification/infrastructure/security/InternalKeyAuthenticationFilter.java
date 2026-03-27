@@ -32,6 +32,12 @@ public class InternalKeyAuthenticationFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response,
                                     @NonNull FilterChain filterChain) throws ServletException, IOException {
+        // Health/liveness no debe exigir X-Internal-Key (Docker/K8s)
+        String path = request.getRequestURI();
+        if (path != null && path.startsWith("/actuator")) {
+            filterChain.doFilter(request, response);
+            return;
+        }
         if (SecurityContextHolder.getContext().getAuthentication() == null) {
             if (requireKeyInProd && !StringUtils.hasText(expectedKey)) {
                 response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
