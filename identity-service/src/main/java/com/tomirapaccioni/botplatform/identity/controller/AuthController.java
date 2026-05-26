@@ -104,4 +104,22 @@ public class AuthController {
         authService.changePassword(userId, request);
         return ResponseEntity.ok(Map.of("status", "success", "message", "Contraseña actualizada correctamente"));
     }
+
+    @PostMapping("/logout")
+    @Operation(summary = "Cierra sesion revocando el refresh token enviado")
+    public ResponseEntity<Map<String, String>> logout(@Valid @RequestBody RefreshTokenRequestDTO request) {
+        authService.logout(request.getRefreshToken());
+        return ResponseEntity.ok(Map.of("status", "success", "message", "Sesion cerrada"));
+    }
+
+    @PostMapping("/logout-all")
+    @Operation(summary = "Revoca TODAS las sesiones del usuario actual (requiere Bearer token)")
+    public ResponseEntity<Map<String, Object>> logoutAll(Authentication authentication) {
+        if (authentication == null || !(authentication.getPrincipal() instanceof Long)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        Long userId = (Long) authentication.getPrincipal();
+        int revoked = authService.logoutAll(userId);
+        return ResponseEntity.ok(Map.of("status", "success", "revokedTokens", revoked));
+    }
 }

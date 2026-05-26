@@ -87,6 +87,48 @@ public class MessageServiceImpl implements MessageService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * BLOQUE 8 - Inbox responder.
+     * Persiste un mensaje con rol AGENT (operador humano) y lo asocia a la
+     * conversacion. Reabre la conversacion si estaba cerrada por inactividad.
+     */
+    @Override
+    @Transactional
+    public MessageDTO appendOperatorReply(String sessionId, String userId, String agentName, String content) {
+        if (sessionId == null || sessionId.isBlank()) {
+            throw new IllegalArgumentException("sessionId requerido");
+        }
+        if (content == null || content.isBlank()) {
+            throw new IllegalArgumentException("content requerido");
+        }
+        ConversationContext ctx = conversationContextRepository.findBySessionIdAndUserId(sessionId, userId)
+                .orElseThrow(() -> new IllegalArgumentException("Conversacion no encontrada o no pertenece al usuario"));
+
+        LocalDateTime now = LocalDateTime.now();
+        Message msg = Message.builder()
+                .content(content)
+                .role(Message.MessageRole.AGENT)
+                .sender(agentName != null && !agentName.isBlank() ? agentName : "operator")
+                .timestamp(now)
+                .build();
+        ctx.addMessage(msg);
+        // Reabrir conversacion: operador respondio => no esta cerrada por inactividad.
+        ctx.setClosedAt(null);
+        ctx.setCloseReason(null);
+        ctx.setLastActivity(now);
+
+        ctx = conversationContextRepository.save(ctx);
+        // Recuperar el mensaje persistido (ultimo agregado).
+        Message persisted = ctx.getMessages().get(ctx.getMessages().size() - 1);
+        return MessageDTO.builder()
+                .id(persisted.getId())
+                .content(persisted.getContent())
+                .role(persisted.getRole().name())
+                .sender(persisted.getSender())
+                .timestamp(persisted.getTimestamp())
+                .build();
+    }
+
     @Override
     @Transactional(readOnly = true)
     public List<MessageDTO> getMessagesForSessionAndUser(String sessionId, String userId) {

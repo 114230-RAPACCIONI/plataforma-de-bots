@@ -77,6 +77,22 @@
             <artifactId>spring-security-core</artifactId>
             <optional>true</optional>
         </dependency>
+        <!-- ==========================================================
+             BLOQUE 7 - Tracing distribuido (Micrometer Tracing + OTLP)
+             Se hereda en todos los microservicios via logging-config
+             para evitar tocar 16 pom.xml individuales.
+             Activacion via properties:
+               management.tracing.enabled=true
+               management.otlp.tracing.endpoint=http://tempo:4317
+             ========================================================== -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-tracing-bridge-otel</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-exporter-otlp</artifactId>
+        </dependency>
     </dependencies>
 
     <build>

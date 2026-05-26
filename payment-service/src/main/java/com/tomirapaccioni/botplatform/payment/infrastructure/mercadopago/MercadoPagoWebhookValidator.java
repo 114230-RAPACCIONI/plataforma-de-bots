@@ -21,7 +21,7 @@ public class MercadoPagoWebhookValidator {
     private static final String HMAC_SHA256 = "HmacSHA256";
     private final MercadoPagoProperties properties;
 
-    @Value("${app.production.require-webhook-secret:false}")
+    @Value("${app.production.require-webhook-secret:true}")
     private boolean requireWebhookSecretInProduction;
 
     public boolean validate(String xSignature, String xRequestId, String dataId) {

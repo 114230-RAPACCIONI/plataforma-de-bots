@@ -108,7 +108,9 @@ class ApiKeyApplicationServiceTest {
         assertThat(result.getKeyId()).isEqualTo(100L);
         assertThat(result.getName()).isEqualTo(KEY_NAME);
         assertThat(result.getApiKey()).startsWith("bp_");
-        assertThat(result.getApiKey()).hasSize(35); // bp_ + 32 hex chars
+        // bp_(3) + 8 hex prefix + "_"(1) + 24 hex suffix = 36 chars
+        assertThat(result.getApiKey()).hasSize(36);
+        assertThat(result.getApiKey()).matches("bp_[a-f0-9]{8}_[a-f0-9]{24}");
 
         ArgumentCaptor<ApiKey> captor = ArgumentCaptor.forClass(ApiKey.class);
         verify(apiKeyRepository).save(captor.capture());
@@ -152,47 +154,71 @@ class ApiKeyApplicationServiceTest {
     }
 
     @Test
-    @DisplayName("validateApiKey - key válida retorna DTO")
+    @DisplayName("validateApiKey - key válida con prefix retorna DTO (lookup O(1))")
     void validateApiKey_validKey_returnsDto() {
         ApiKey apiKey = ApiKey.builder()
                 .id(50L)
                 .userId(USER_ID)
                 .botId(BOT_ID)
+                .keyPrefix("12345678")
                 .keyHash("hash")
                 .active(true)
                 .expiresAt(null)
                 .build();
-        when(apiKeyRepository.findAll()).thenReturn(List.of(apiKey));
-        when(passwordEncoder.matches(eq("bp_validkey"), eq("hash"))).thenReturn(true);
+        String rawKey = "bp_12345678_abcdef0123456789abcdef01";
+        when(apiKeyRepository.findByKeyPrefix("12345678")).thenReturn(List.of(apiKey));
+        when(passwordEncoder.matches(eq(rawKey), eq("hash"))).thenReturn(true);
         when(apiKeyRepository.save(any())).thenReturn(apiKey);
 
-        Optional<ValidateApiKeyResponseDTO> result = service.validateApiKey("bp_validkey");
+        Optional<ValidateApiKeyResponseDTO> result = service.validateApiKey(rawKey);
 
         assertThat(result).isPresent();
         assertThat(result.get().getUserId()).isEqualTo(USER_ID);
         assertThat(result.get().getBotId()).isEqualTo(BOT_ID);
         assertThat(result.get().getKeyId()).isEqualTo(50L);
         verify(apiKeyRepository).save(apiKey);
+        // No debe haberse hecho findAll() (proteccion DoS)
+        verify(apiKeyRepository, never()).findAll();
+    }
+
+    @Test
+    @DisplayName("validateApiKey - key legacy sin prefix usa fallback")
+    void validateApiKey_legacyKey_usesFallback() {
+        ApiKey legacy = ApiKey.builder()
+                .id(60L)
+                .userId(USER_ID)
+                .keyHash("legacy-hash")
+                .active(true)
+                .keyPrefix(null)
+                .build();
+        when(apiKeyRepository.findByKeyPrefixIsNull()).thenReturn(List.of(legacy));
+        when(passwordEncoder.matches(eq("bp_legacykey"), eq("legacy-hash"))).thenReturn(true);
+        when(apiKeyRepository.save(any())).thenReturn(legacy);
+
+        Optional<ValidateApiKeyResponseDTO> result = service.validateApiKey("bp_legacykey");
+
+        assertThat(result).isPresent();
+        verify(apiKeyRepository, never()).findAll();
     }
 
     @Test
     @DisplayName("validateApiKey - key inválida retorna empty")
     void validateApiKey_invalidKey_returnsEmpty() {
-        ApiKey apiKey = ApiKey.builder().id(50L).keyHash("hash").active(true).build();
-        when(apiKeyRepository.findAll()).thenReturn(List.of(apiKey));
+        ApiKey apiKey = ApiKey.builder().id(50L).keyPrefix("00000000").keyHash("hash").active(true).build();
+        when(apiKeyRepository.findByKeyPrefix("00000000")).thenReturn(List.of(apiKey));
         when(passwordEncoder.matches(anyString(), anyString())).thenReturn(false);
 
-        assertThat(service.validateApiKey("bp_wrong")).isEmpty();
+        assertThat(service.validateApiKey("bp_00000000_wrongwrongwrongwrongwrong")).isEmpty();
     }
 
     @Test
     @DisplayName("validateApiKey - key inactiva retorna empty")
     void validateApiKey_inactiveKey_returnsEmpty() {
-        ApiKey apiKey = ApiKey.builder().id(50L).keyHash("hash").active(false).build();
-        when(apiKeyRepository.findAll()).thenReturn(List.of(apiKey));
-        when(passwordEncoder.matches(anyString(), eq("hash"))).thenReturn(true);
+        ApiKey apiKey = ApiKey.builder().id(50L).keyPrefix("11111111").keyHash("hash").active(false).build();
+        when(apiKeyRepository.findByKeyPrefix("11111111")).thenReturn(List.of(apiKey));
+        lenient().when(passwordEncoder.matches(anyString(), eq("hash"))).thenReturn(true);
 
-        assertThat(service.validateApiKey("bp_key")).isEmpty();
+        assertThat(service.validateApiKey("bp_11111111_inactiveinactiveinactive")).isEmpty();
     }
 
     // --- getUserApiKeys ---
@@ -393,13 +419,19 @@ class ApiKeyApplicationServiceTest {
     // --- Métodos privados vía ReflectionTestUtils ---
 
     @Test
-    @DisplayName("generateRawApiKey - genera key con prefijo bp_")
+    @DisplayName("generateRawApiKey - genera key con prefix searchable")
     void generateRawApiKey_hasPrefixAndLength() {
-        String raw = (String) ReflectionTestUtils.invokeMethod(service, "generateRawApiKey");
+        String[] parts = (String[]) ReflectionTestUtils.invokeMethod(service, "generateRawApiKey");
 
+        assertThat(parts).hasSize(2);
+        String raw = parts[0];
+        String prefix = parts[1];
         assertThat(raw).startsWith("bp_");
-        assertThat(raw).hasSize(35); // bp_ (3) + 32 hex chars
-        assertThat(raw).matches("bp_[a-f0-9]{32}");
+        // bp_(3) + 8 hex prefix + "_"(1) + 24 hex suffix = 36 chars
+        assertThat(raw).hasSize(36);
+        assertThat(raw).matches("bp_[a-f0-9]{8}_[a-f0-9]{24}");
+        assertThat(prefix).hasSize(8);
+        assertThat(raw).contains("_" + prefix + "_");
     }
 
     @Test

@@ -1,0 +1,64 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "schemaVersion": 39,
+  "title": "Bot Platform - Overview",
+  "tags": ["bot-platform"],
+  "timezone": "browser",
+  "refresh": "30s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Servicios UP",
+      "targets": [{ "expr": "count(up{job=\"spring-boot-services\"} == 1)", "refId": "A" }],
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "steps": [ { "color": "red", "value": null }, { "color": "green", "value": 1 } ] } } }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Servicios DOWN",
+      "targets": [{ "expr": "count(up{job=\"spring-boot-services\"} == 0) or vector(0)", "refId": "A" }],
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "steps": [ { "color": "green", "value": null }, { "color": "red", "value": 1 } ] } } }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "HTTP requests/s por servicio",
+      "targets": [{ "expr": "sum by (service) (rate(http_server_requests_seconds_count[1m]))", "legendFormat": "{{service}}", "refId": "A" }],
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "HTTP 5xx por servicio",
+      "targets": [{ "expr": "sum by (service) (rate(http_server_requests_seconds_count{status=~\"5..\"}[5m]))", "legendFormat": "{{service}}", "refId": "A" }],
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "thresholds": { "steps": [ { "color": "green" }, { "color": "red", "value": 1 } ] } } }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Latencia HTTP p95 (s)",
+      "targets": [{ "expr": "histogram_quantile(0.95, sum by (service, le) (rate(http_server_requests_seconds_bucket[5m])))", "legendFormat": "{{service}}", "refId": "A" }],
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "JVM heap usado (MB)",
+      "targets": [{ "expr": "sum by (service) (jvm_memory_used_bytes{area=\"heap\"}) / 1024 / 1024", "legendFormat": "{{service}}", "refId": "A" }],
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Resilience4j Circuit Breaker state (OpenAI)",
+      "targets": [{ "expr": "resilience4j_circuitbreaker_state{name=\"openai\"}", "legendFormat": "{{service}}-{{state}}", "refId": "A" }],
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 20 }
+    }
+  ]
+}

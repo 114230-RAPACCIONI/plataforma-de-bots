@@ -27,4 +27,13 @@ public interface ConversationContextRepository extends JpaRepository<Conversatio
     List<ConversationContext> findByUserIdWithMessages(@Param("userId") String userId);
 
     List<ConversationContext> findByLastActivityBefore(LocalDateTime date);
+
+    /**
+     * BLOQUE 8 - busca conversaciones activas (closedAt IS NULL) cuya
+     * ultima actividad sea anterior a {@code cutoff}. Usado por
+     * {@code ConversationCleanupScheduler} para cerrarlas por inactividad.
+     */
+    @Query("SELECT c FROM ConversationContext c "
+        + "WHERE c.closedAt IS NULL AND c.lastActivity < :cutoff")
+    List<ConversationContext> findActiveInactiveBefore(@Param("cutoff") LocalDateTime cutoff);
 }

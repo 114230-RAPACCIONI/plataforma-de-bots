@@ -62,6 +62,20 @@ public class NotificationClient {
         ));
     }
 
+    /**
+     * Notifica al usuario que su suscripcion expiro (downgrade a FREE).
+     * Usado por SubscriptionExpirationScheduler. Lo invocamos con userId; el
+     * notification-service hace lookup del email del usuario.
+     */
+    public boolean notifySubscriptionExpired(Long userId, String previousPlan) {
+        if (userId == null) return false;
+        return post("subscription-expired", Map.of(
+                "userId", userId,
+                "previousPlan", previousPlan != null ? previousPlan : "",
+                "subscriptionUrl", frontendBaseUrl + "/subscription"
+        ));
+    }
+
     private boolean post(String path, Map<String, Object> body) {
         if (notificationUrl == null || notificationUrl.isBlank()) return false;
         CircuitBreaker cb = circuitBreakerRegistry.circuitBreaker(CIRCUIT_BREAKER_NAME);

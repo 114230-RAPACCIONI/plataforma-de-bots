@@ -4,7 +4,6 @@ import com.tomirapaccioni.botplatform.logging.ProductionSecretsValidator;
 
 import java.util.Arrays;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -14,9 +13,12 @@ import org.springframework.util.StringUtils;
 
 /**
  * Cuando el perfil activo es {@code prod} o {@code production}, falla el arranque si
- * JWT_SECRET o INTERNAL_KEY no están definidos o usan el valor por defecto de desarrollo.
+ * algun secreto critico (JWT_SECRET, INTERNAL_KEY, MAIL_PASSWORD, MERCADOPAGO_WEBHOOK_SECRET)
+ * no esta definido o usa un valor por defecto conocido.
+ *
  * Servicios que no usan JWT (gateway, notification, bot-runtime) deben setear
  * {@code app.production.require-jwt=false} en su application.properties.
+ * Los chequeos de mail/MP se activan unicamente si el servicio declara esas propiedades.
  */
 @AutoConfiguration
 public class ProductionSecretsAutoConfiguration {
@@ -31,18 +33,57 @@ public class ProductionSecretsAutoConfiguration {
                 String defaultProfile = env.getProperty("spring.profiles.default", "");
                 if (!defaultProfile.isBlank()) profiles = new String[] { defaultProfile };
             }
-            if (profiles == null || !Arrays.stream(profiles).map(String::toLowerCase).anyMatch(PRODUCTION_PROFILES::contains)) {
+            if (profiles == null
+                    || !Arrays.stream(profiles).map(String::toLowerCase)
+                              .anyMatch(PRODUCTION_PROFILES::contains)) {
                 return;
             }
+
             boolean requireJwt = env.getProperty("app.production.require-jwt", Boolean.class, true);
-            String jwtSecret = env.getProperty("jwt.secret", "");
+            boolean requireInternalKey = env.getProperty("app.production.require-internal-key", Boolean.class, true);
+
+            String jwtSecret = firstNonEmpty(
+                env.getProperty("jwt.secret", ""),
+                env.getProperty("app.jwt.secret", "")
+            );
             String internalKey = firstNonEmpty(
                 env.getProperty("app.internal.key", ""),
                 env.getProperty("app.internal-key", ""),
                 env.getProperty("app.notification.internal-key", "")
             );
-            ProductionSecretsValidator.validateProductionSecrets(
-                profiles, requireJwt, jwtSecret, true, internalKey);
+
+            if (requireJwt) {
+                ProductionSecretsValidator.validateJwtSecret(jwtSecret);
+            }
+            if (requireInternalKey) {
+                ProductionSecretsValidator.validateInternalKey(internalKey);
+            }
+
+            String emailMode = env.getProperty("notification.email.mode", "");
+            if (!emailMode.isBlank()) {
+                ProductionSecretsValidator.validateMailSecrets(
+                    profiles,
+                    emailMode,
+                    env.getProperty("spring.mail.username", ""),
+                    env.getProperty("spring.mail.password", "")
+                );
+            }
+
+            String mpAccessToken = env.getProperty("mercadopago.access-token", "");
+            if (!mpAccessToken.isBlank()) {
+                Boolean requireMpSecret = env.getProperty(
+                    "mercadopago.require-webhook-secret", Boolean.class, null);
+                if (requireMpSecret == null) {
+                    requireMpSecret = env.getProperty(
+                        "app.production.require-webhook-secret", Boolean.class, true);
+                }
+                ProductionSecretsValidator.validateMercadoPagoSecrets(
+                    profiles,
+                    mpAccessToken,
+                    env.getProperty("mercadopago.webhook-secret", ""),
+                    requireMpSecret
+                );
+            }
         };
     }
 

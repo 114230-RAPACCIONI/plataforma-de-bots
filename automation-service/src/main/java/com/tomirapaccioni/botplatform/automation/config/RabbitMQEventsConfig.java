@@ -107,6 +107,11 @@ public class RabbitMQEventsConfig {
     }
 
     @Bean
+    public Binding bindingConversationClosed(Queue automationRulesQueue, TopicExchange platformMessagesExchange) {
+        return BindingBuilder.bind(automationRulesQueue).to(platformMessagesExchange).with("conversation.closed");
+    }
+
+    @Bean
     public Binding bindingContactLinked(Queue automationRulesQueue, TopicExchange platformMessagesExchange) {
         return BindingBuilder.bind(automationRulesQueue).to(platformMessagesExchange).with("contact.linked");
     }

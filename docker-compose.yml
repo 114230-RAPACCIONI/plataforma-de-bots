@@ -1,7 +1,11 @@
 # Bot Platform - Microservicios + API Gateway
-# Uso: docker compose up -d
+# Uso: cp .env .env  && completar valores  && docker compose up -d
 # El frontend apunta a http://localhost:8080 (gateway). El gateway enruta a cada microservicio.
 # Requiere: Docker y Docker Compose v2
+#
+# IMPORTANTE: este compose exige que las variables criticas (JWT_SECRET, INTERNAL_KEY,
+# MAIL_USERNAME, MAIL_PASSWORD) esten definidas en .env. NO hay defaults inseguros aqui.
+# Si falta cualquier secreto el stack no arranca (fail-fast).
 #
 # Build sin agotar RAM (varios mvn en paralelo → OOM): docker compose build --parallel 1
 # O: ./scripts/docker-build-lowmem.sh
@@ -18,7 +22,8 @@ services:
       - "8080:8080"
     environment:
       SERVER_PORT: 8080
-      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido. Copia .env a .env y completa el valor.}
       RATE_LIMIT_USE_REDIS: ${RATE_LIMIT_USE_REDIS:-true}
       REDIS_HOST: redis
       REDIS_PORT: 6379
@@ -37,7 +42,7 @@ services:
       AUTOMATION_SERVICE_URL: http://automation-service:8093
       ADMIN_SERVICE_URL: http://admin-service:8094
       CHANNEL_SERVICE_URL: http://channel-service:8095
-      JWT_SECRET: ${JWT_SECRET:-devJwtSecretKeyAtLeast256BitsLongForLocalDocker}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido. Copia .env a .env y completa el valor.}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200,http://localhost:3000}
     depends_on:
       redis:
@@ -127,10 +132,12 @@ services:
       - "8081:8081"
     environment:
       SERVER_PORT: 8081
-      JWT_SECRET: ${JWT_SECRET:-devJwtSecretKeyAtLeast256BitsLongForLocalDocker}
-      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
-      H2_WEB_ALLOW_OTHERS: "true"
-      APP_SEED_DEMO_USERS_ENABLED: "true"
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido.}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
+      H2_CONSOLE_ENABLED: ${H2_CONSOLE_ENABLED:-false}
+      H2_WEB_ALLOW_OTHERS: ${H2_WEB_ALLOW_OTHERS:-false}
+      SEED_DEMO_USERS_ENABLED: ${SEED_DEMO_USERS_ENABLED:-false}
       AUDIT_SERVICE_URL: http://audit-service:8090
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200,http://localhost:3000}
       SUBSCRIPTION_SERVICE_URL: http://subscription-service:8084
@@ -159,16 +166,17 @@ services:
       - "8082:8082"
     environment:
       SERVER_PORT: 8082
-      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
       FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:4200}
-      # SMTP Gmail: auth con MAIL_USERNAME/MAIL_PASSWORD. EMAIL_FROM = nombre que ve el destinatario (ej. "noreply").
-      EMAIL_MODE: ${EMAIL_MODE:-smtp}
+      # SMTP: requiere MAIL_USERNAME + MAIL_PASSWORD en .env. Si no estan, EMAIL_MODE debe ser "log".
+      # Para Gmail: usar App Password (no la clave normal) y EMAIL_FROM como "noreply <tu@gmail.com>".
+      EMAIL_MODE: ${EMAIL_MODE:-log}
       MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}
       MAIL_PORT: ${MAIL_PORT:-587}
-      MAIL_USERNAME: ${MAIL_USERNAME:-probandoindicadores@gmail.com}
-      MAIL_PASSWORD: "${MAIL_PASSWORD:-efgp bqod ealc mhmr}"
-      # Remitente visible: "noreply" en vez del email (formato "Nombre <email>")
-      EMAIL_FROM: ${EMAIL_FROM:-noreply <probandoindicadores@gmail.com>}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      EMAIL_FROM: ${EMAIL_FROM:-noreply@example.com}
     networks:
       - botplatform
     healthcheck:
@@ -189,8 +197,10 @@ services:
       - "8085:8085"
     environment:
       SERVER_PORT: 8085
-      JWT_SECRET: ${JWT_SECRET:-devJwtSecretKeyAtLeast256BitsLongForLocalDocker}
-      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido.}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
+      H2_CONSOLE_ENABLED: ${H2_CONSOLE_ENABLED:-false}
       AUDIT_SERVICE_URL: http://audit-service:8090
       IDENTITY_SERVICE_URL: http://identity-service:8081
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
@@ -214,8 +224,10 @@ services:
       - "8086:8086"
     environment:
       SERVER_PORT: 8086
-      JWT_SECRET: ${JWT_SECRET:-devJwtSecretKeyAtLeast256BitsLongForLocalDocker}
-      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido.}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
+      H2_CONSOLE_ENABLED: ${H2_CONSOLE_ENABLED:-false}
       AUDIT_SERVICE_URL: http://audit-service:8090
       IDENTITY_SERVICE_URL: http://identity-service:8081
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
@@ -242,8 +254,10 @@ services:
       - "8084:8084"
     environment:
       SERVER_PORT: 8084
-      JWT_SECRET: ${JWT_SECRET:-devJwtSecretKeyAtLeast256BitsLongForLocalDocker}
-      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido.}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
+      H2_CONSOLE_ENABLED: ${H2_CONSOLE_ENABLED:-false}
       AUDIT_SERVICE_URL: http://audit-service:8090
       IDENTITY_SERVICE_URL: http://identity-service:8081
       NOTIFICATION_SERVICE_URL: http://notification-service:8082
@@ -281,14 +295,17 @@ services:
       - "8083:8083"
     environment:
       SERVER_PORT: 8083
-      JWT_SECRET: ${JWT_SECRET:-devJwtSecretKeyAtLeast256BitsLongForLocalDocker}
-      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido.}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
       IDENTITY_SERVICE_URL: http://identity-service:8081
       SUBSCRIPTION_SERVICE_URL: http://subscription-service:8084
       FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:4200}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
       MERCADOPAGO_ACCESS_TOKEN: ${MERCADOPAGO_ACCESS_TOKEN:-}
       MERCADOPAGO_WEBHOOK_SECRET: ${MERCADOPAGO_WEBHOOK_SECRET:-}
+      # En produccion REQUIRE_WEBHOOK_SECRET=true (default). Solo poner false para test local.
+      REQUIRE_WEBHOOK_SECRET: ${REQUIRE_WEBHOOK_SECRET:-true}
       RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
       RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
       EVENTS_RABBITMQ_ENABLED: ${EVENTS_RABBITMQ_ENABLED:-false}
@@ -317,7 +334,8 @@ services:
       - "8087:8087"
     environment:
       SERVER_PORT: 8087
-      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
       BOT_CATALOG_SERVICE_URL: http://bot-catalog-service:8086
       SUBSCRIPTION_SERVICE_URL: http://subscription-service:8084
       KNOWLEDGE_SERVICE_URL: http://knowledge-service:8091
@@ -355,8 +373,9 @@ services:
       - "8088:8088"
     environment:
       SERVER_PORT: 8088
-      JWT_SECRET: ${JWT_SECRET:-devJwtSecretKeyAtLeast256BitsLongForLocalDocker}
-      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido.}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
       SUBSCRIPTION_SERVICE_URL: http://subscription-service:8084
       BOT_CATALOG_SERVICE_URL: http://bot-catalog-service:8086
       BOT_RUNTIME_SERVICE_URL: http://bot-runtime-service:8087
@@ -391,8 +410,10 @@ services:
       - "8089:8089"
     environment:
       SERVER_PORT: 8089
-      JWT_SECRET: ${JWT_SECRET:-devJwtSecretKeyAtLeast256BitsLongForLocalDocker}
-      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido.}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
+      H2_CONSOLE_ENABLED: ${H2_CONSOLE_ENABLED:-false}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
       RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
       RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
@@ -417,8 +438,10 @@ services:
       - "8090:8090"
     environment:
       SERVER_PORT: 8090
-      JWT_SECRET: ${JWT_SECRET:-devJwtSecretKeyAtLeast256BitsLongForLocalDocker}
-      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido.}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
+      H2_CONSOLE_ENABLED: ${H2_CONSOLE_ENABLED:-false}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
       RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
       RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
@@ -443,8 +466,10 @@ services:
       - "8091:8091"
     environment:
       SERVER_PORT: 8091
-      JWT_SECRET: ${JWT_SECRET:-devJwtSecretKeyAtLeast256BitsLongForLocalDocker}
-      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido.}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
+      H2_CONSOLE_ENABLED: ${H2_CONSOLE_ENABLED:-false}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       BOT_CATALOG_SERVICE_URL: http://bot-catalog-service:8086
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
@@ -471,8 +496,10 @@ services:
       - "8092:8092"
     environment:
       SERVER_PORT: 8092
-      JWT_SECRET: ${JWT_SECRET:-devJwtSecretKeyAtLeast256BitsLongForLocalDocker}
-      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido.}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
+      H2_CONSOLE_ENABLED: ${H2_CONSOLE_ENABLED:-false}
       RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
       RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
@@ -503,8 +530,10 @@ services:
       - "8093:8093"
     environment:
       SERVER_PORT: 8093
-      JWT_SECRET: ${JWT_SECRET:-devJwtSecretKeyAtLeast256BitsLongForLocalDocker}
-      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido.}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
+      H2_CONSOLE_ENABLED: ${H2_CONSOLE_ENABLED:-false}
       RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
       RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
@@ -536,7 +565,9 @@ services:
       - "8094:8094"
     environment:
       SERVER_PORT: 8094
-      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido.}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
       IDENTITY_SERVICE_URL: http://identity-service:8081
       SUBSCRIPTION_SERVICE_URL: http://subscription-service:8084
       BOT_CATALOG_SERVICE_URL: http://bot-catalog-service:8086
@@ -568,8 +599,12 @@ services:
       - "8095:8095"
     environment:
       SERVER_PORT: 8095
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
       BOT_RUNTIME_SERVICE_URL: http://bot-runtime-service:8087
-      INTERNAL_KEY: ${INTERNAL_KEY:-dev-internal-key}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido.}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
+      META_VERIFY_TOKEN: ${META_VERIFY_TOKEN:-}
+      META_APP_SECRET: ${META_APP_SECRET:-}
       SPRING_DATASOURCE_URL: jdbc:h2:mem:channeldb
     depends_on:
       bot-runtime-service:
@@ -582,6 +617,36 @@ services:
       timeout: 5s
       retries: 3
       start_period: 20s
+
+  # ------------------------------------------------------------------
+  # Frontend (Angular + nginx)
+  # Sirve el SPA y aplica security headers / SPA fallback.
+  # El entrypoint inyecta /assets/config.json desde env vars en runtime.
+  # ------------------------------------------------------------------
+  frontend:
+    build:
+      context: ../bot-platform-dashboard/bot-platform-dashboard
+      dockerfile: Dockerfile
+    container_name: bot-platform-frontend
+    ports:
+      - "${FRONTEND_PORT:-4200}:80"
+    environment:
+      # Por defecto en dev se llama al gateway via el host (localhost:8080).
+      # En docker-compose.prod.yml se sobreescribe a "" (mismo origen) cuando hay reverse proxy.
+      API_BASE_URL: ${FRONTEND_API_BASE_URL:-http://localhost:8080}
+      AUTH_API_BASE_URL: ${FRONTEND_AUTH_API_BASE_URL:-http://localhost:8080}
+      API_VERSION_PREFIX: ${FRONTEND_API_VERSION_PREFIX:-/api/v1}
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
 networks:
   botplatform:

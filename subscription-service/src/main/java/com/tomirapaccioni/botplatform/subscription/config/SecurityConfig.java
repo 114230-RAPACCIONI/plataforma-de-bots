@@ -41,7 +41,7 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/internal/**").permitAll()
-                        .requestMatchers("/api/subscriptions/plans").permitAll()
+                        .requestMatchers("/api/subscriptions/plans", "/api/subscriptions/plans/catalog").permitAll()
                         .requestMatchers("/api/subscriptions/active", "/api/subscriptions/can-create-bot",
                                 "/api/subscriptions/can-process-message", "/api/subscriptions/record-message",
                                 "/api/subscriptions/usage").authenticated()

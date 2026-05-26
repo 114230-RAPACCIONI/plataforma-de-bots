@@ -6,8 +6,12 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
 
+import java.util.List;
+
 @Repository
 public interface ChannelConnectionRepository extends JpaRepository<ChannelConnection, Long> {
 
     Optional<ChannelConnection> findByIdAndStatus(Long id, String status);
+
+    List<ChannelConnection> findByUserId(Long userId);
 }

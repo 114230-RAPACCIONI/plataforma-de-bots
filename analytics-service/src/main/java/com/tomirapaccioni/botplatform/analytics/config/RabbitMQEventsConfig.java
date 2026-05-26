@@ -95,4 +95,9 @@ public class RabbitMQEventsConfig {
     public Binding bindingMessageResponded(Queue analyticsUsageQueue, TopicExchange platformMessagesExchange) {
         return BindingBuilder.bind(analyticsUsageQueue).to(platformMessagesExchange).with("message.responded");
     }
+
+    @Bean
+    public Binding bindingConversationClosed(Queue analyticsUsageQueue, TopicExchange platformMessagesExchange) {
+        return BindingBuilder.bind(analyticsUsageQueue).to(platformMessagesExchange).with("conversation.closed");
+    }
 }

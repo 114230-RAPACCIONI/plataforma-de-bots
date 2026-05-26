@@ -119,6 +119,11 @@ public class RabbitMQEventsConfig {
     }
 
     @Bean
+    public Binding bindingConversationClosed(Queue webhookMessagesQueue, TopicExchange platformMessagesExchange) {
+        return BindingBuilder.bind(webhookMessagesQueue).to(platformMessagesExchange).with("conversation.closed");
+    }
+
+    @Bean
     public Binding bindingSubscriptionsUpdated(Queue webhookSubscriptionsQueue, TopicExchange platformSubscriptionsExchange) {
         return BindingBuilder.bind(webhookSubscriptionsQueue).to(platformSubscriptionsExchange).with("subscription.updated");
     }

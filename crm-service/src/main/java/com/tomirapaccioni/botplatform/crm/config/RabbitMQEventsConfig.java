@@ -95,4 +95,8 @@ public class RabbitMQEventsConfig {
     public Binding bindingConversationCreated(Queue crmConversationsQueue, TopicExchange platformMessagesExchange) {
         return BindingBuilder.bind(crmConversationsQueue).to(platformMessagesExchange).with("conversation.created");
     }
+    // Nota: conversation.closed NO se bindea a la queue de crm porque el flujo actual
+    // (resolver contacto + linkear conversation) ya quedo cubierto en conversation.created.
+    // Si en el futuro se quiere marcar la conversation como CERRADA en el CRM,
+    // agregar el binding aqui + manejo en ConversationCreatedConsumer (filtrar por eventType).
 }

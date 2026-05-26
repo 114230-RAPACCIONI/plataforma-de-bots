@@ -6,6 +6,8 @@ import com.tomirapaccioni.botplatform.runtime.domain.conversation.ConversationCo
 import com.tomirapaccioni.botplatform.runtime.domain.conversation.Message;
 import com.tomirapaccioni.botplatform.runtime.infrastructure.ai.dto.IntentDetectionDTO;
 import com.tomirapaccioni.botplatform.runtime.infrastructure.ai.dto.OpenAIChatResponse;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import io.github.resilience4j.retry.RetryRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -43,7 +45,9 @@ class OpenAIClientTest {
 
     @BeforeEach
     void setUp() {
-        client = new OpenAIClient(openAIConfig, restTemplate, objectMapper);
+        CircuitBreakerRegistry cbRegistry = CircuitBreakerRegistry.ofDefaults();
+        RetryRegistry retryRegistry = RetryRegistry.ofDefaults();
+        client = new OpenAIClient(openAIConfig, restTemplate, objectMapper, cbRegistry, retryRegistry);
     }
 
     @Test

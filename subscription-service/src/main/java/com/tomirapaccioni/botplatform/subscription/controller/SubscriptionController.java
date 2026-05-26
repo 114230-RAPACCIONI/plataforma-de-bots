@@ -1,5 +1,6 @@
 package com.tomirapaccioni.botplatform.subscription.controller;
 
+import com.tomirapaccioni.botplatform.subscription.application.dto.PlanCatalogItem;
 import com.tomirapaccioni.botplatform.subscription.application.dto.UsageSummary;
 import com.tomirapaccioni.botplatform.subscription.application.service.InvoiceService;
 import com.tomirapaccioni.botplatform.subscription.application.service.SubscriptionApplicationService;
@@ -31,9 +32,18 @@ public class SubscriptionController {
     private final InvoiceService invoiceService;
 
     @GetMapping("/plans")
-    @Operation(summary = "Listar planes disponibles")
+    @Operation(summary = "Listar planes disponibles (solo identificadores)")
     public ResponseEntity<SubscriptionPlan[]> getPlans() {
         return ResponseEntity.ok(SubscriptionPlan.values());
+    }
+
+    @GetMapping("/plans/catalog")
+    @Operation(summary = "Catálogo público de planes con precio, moneda, límites y features")
+    public ResponseEntity<List<PlanCatalogItem>> getPlansCatalog() {
+        List<PlanCatalogItem> catalog = java.util.Arrays.stream(SubscriptionPlan.values())
+                .map(PlanCatalogItem::from)
+                .toList();
+        return ResponseEntity.ok(catalog);
     }
 
     @GetMapping("/current")

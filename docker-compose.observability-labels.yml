@@ -1,0 +1,137 @@
+# =====================================================================
+# Bot Platform - Observability labels override (BLOQUE 7)
+# =====================================================================
+# Aplica labels `com.botplatform.observability=true` y
+# `com.botplatform.service=<name>` a cada container, para que Promtail
+# los descubra automaticamente (Docker SD).
+#
+# Tambien activa el perfil "tracing" en cada servicio Spring, lo que
+# enciende el envio de spans a Tempo (OTLP gRPC :4317).
+#
+# Uso completo del stack:
+#   docker compose \
+#     -f docker-compose.yml \
+#     -f docker-compose.observability.yml \
+#     -f docker-compose.observability-labels.yml \
+#     up -d
+#
+# =====================================================================
+
+x-tracing-env: &tracing-env
+  SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker},tracing
+  TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING_PROBABILITY:-0.1}
+  OTLP_TRACING_ENDPOINT: ${OTLP_TRACING_ENDPOINT:-http://tempo:4317}
+  OTLP_TRACING_TRANSPORT: ${OTLP_TRACING_TRANSPORT:-grpc}
+
+services:
+  api-gateway:
+    labels:
+      com.botplatform.observability: "true"
+      com.botplatform.service: "api-gateway"
+    environment:
+      <<: *tracing-env
+
+  identity-service:
+    labels:
+      com.botplatform.observability: "true"
+      com.botplatform.service: "identity-service"
+    environment:
+      <<: *tracing-env
+
+  notification-service:
+    labels:
+      com.botplatform.observability: "true"
+      com.botplatform.service: "notification-service"
+    environment:
+      <<: *tracing-env
+
+  api-key-service:
+    labels:
+      com.botplatform.observability: "true"
+      com.botplatform.service: "api-key-service"
+    environment:
+      <<: *tracing-env
+
+  bot-catalog-service:
+    labels:
+      com.botplatform.observability: "true"
+      com.botplatform.service: "bot-catalog-service"
+    environment:
+      <<: *tracing-env
+
+  subscription-service:
+    labels:
+      com.botplatform.observability: "true"
+      com.botplatform.service: "subscription-service"
+    environment:
+      <<: *tracing-env
+
+  payment-service:
+    labels:
+      com.botplatform.observability: "true"
+      com.botplatform.service: "payment-service"
+    environment:
+      <<: *tracing-env
+
+  bot-runtime-service:
+    labels:
+      com.botplatform.observability: "true"
+      com.botplatform.service: "bot-runtime-service"
+    environment:
+      <<: *tracing-env
+
+  analytics-service:
+    labels:
+      com.botplatform.observability: "true"
+      com.botplatform.service: "analytics-service"
+    environment:
+      <<: *tracing-env
+
+  webhook-service:
+    labels:
+      com.botplatform.observability: "true"
+      com.botplatform.service: "webhook-service"
+    environment:
+      <<: *tracing-env
+
+  audit-service:
+    labels:
+      com.botplatform.observability: "true"
+      com.botplatform.service: "audit-service"
+    environment:
+      <<: *tracing-env
+
+  knowledge-service:
+    labels:
+      com.botplatform.observability: "true"
+      com.botplatform.service: "knowledge-service"
+    environment:
+      <<: *tracing-env
+
+  crm-service:
+    labels:
+      com.botplatform.observability: "true"
+      com.botplatform.service: "crm-service"
+    environment:
+      <<: *tracing-env
+
+  automation-service:
+    labels:
+      com.botplatform.observability: "true"
+      com.botplatform.service: "automation-service"
+    environment:
+      <<: *tracing-env
+
+  admin-service:
+    labels:
+      com.botplatform.observability: "true"
+      com.botplatform.service: "admin-service"
+    environment:
+      <<: *tracing-env
+
+  channel-service:
+    labels:
+      com.botplatform.observability: "true"
+      com.botplatform.service: "channel-service"
+    environment:
+      <<: *tracing-env

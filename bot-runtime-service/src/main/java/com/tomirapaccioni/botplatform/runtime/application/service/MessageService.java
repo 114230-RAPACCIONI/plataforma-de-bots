@@ -33,4 +33,12 @@ public interface MessageService {
      * Mensajes de una conversación (por sessionId), verificando que pertenezca al userId.
      */
     List<MessageDTO> getMessagesForSessionAndUser(String sessionId, String userId);
+
+    /**
+     * BLOQUE 8 - Inbox responder.
+     * Agrega un mensaje del operador humano a una conversación existente.
+     * Valida que la conversación pertenezca al userId y devuelve el mensaje creado.
+     * Lanza IllegalArgumentException si no se encuentra o no pertenece al user.
+     */
+    MessageDTO appendOperatorReply(String sessionId, String userId, String agentName, String content);
 }

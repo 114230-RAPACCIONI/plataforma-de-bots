@@ -29,9 +29,17 @@ public class SuperAdminAuthGlobalFilter implements GlobalFilter, Ordered {
     private final String corsAllowedOrigins;
 
     public SuperAdminAuthGlobalFilter(
-            @Value("${app.jwt.secret:${JWT_SECRET:mySecretKeyForJWTTokenGenerationThatShouldBeAtLeast256BitsLong}}") String jwtSecret,
+            @Value("${app.jwt.secret:${JWT_SECRET:}}") String jwtSecret,
             @Value("${CORS_ALLOWED_ORIGINS:http://localhost:4200,http://localhost:3000,http://localhost:5173,http://127.0.0.1:4200}") String corsAllowedOrigins) {
-        this.jwtSecret = jwtSecret != null ? jwtSecret : "";
+        // BLOQUE 9 - fail-secure: si no se configura JWT_SECRET, fallamos al arranque.
+        // Antes habia un default hardcodeado ("mySecretKeyForJWTTokenGeneration...") que
+        // permitia validar admin tokens con un secret conocido en caso de mala configuracion.
+        if (jwtSecret == null || jwtSecret.isBlank()) {
+            throw new IllegalStateException(
+                "JWT_SECRET no esta configurado en api-gateway (SuperAdminAuthGlobalFilter). "
+                    + "Sin este valor el gateway aceptaria tokens forjados. Define JWT_SECRET en .env.");
+        }
+        this.jwtSecret = jwtSecret;
         this.corsAllowedOrigins = corsAllowedOrigins != null ? corsAllowedOrigins : "";
     }
 
