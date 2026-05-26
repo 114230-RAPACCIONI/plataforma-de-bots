@@ -1,0 +1,653 @@
+# Bot Platform - Microservicios + API Gateway
+# Uso: cp .env .env  && completar valores  && docker compose up -d
+# El frontend apunta a http://localhost:8080 (gateway). El gateway enruta a cada microservicio.
+# Requiere: Docker y Docker Compose v2
+#
+# IMPORTANTE: este compose exige que las variables criticas (JWT_SECRET, INTERNAL_KEY,
+# MAIL_USERNAME, MAIL_PASSWORD) esten definidas en .env. NO hay defaults inseguros aqui.
+# Si falta cualquier secreto el stack no arranca (fail-fast).
+#
+# Build sin agotar RAM (varios mvn en paralelo → OOM): docker compose build --parallel 1
+# O: ./scripts/docker-build-lowmem.sh
+
+services:
+  api-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: api-gateway
+    container_name: api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      SERVER_PORT: 8080
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido. Copia .env a .env y completa el valor.}
+      RATE_LIMIT_USE_REDIS: ${RATE_LIMIT_USE_REDIS:-true}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      IDENTITY_SERVICE_URL: http://identity-service:8081
+      NOTIFICATION_SERVICE_URL: http://notification-service:8082
+      SUBSCRIPTION_SERVICE_URL: http://subscription-service:8084
+      PAYMENT_SERVICE_URL: http://payment-service:8083
+      API_KEY_SERVICE_URL: http://api-key-service:8085
+      BOT_CATALOG_SERVICE_URL: http://bot-catalog-service:8086
+      BOT_RUNTIME_SERVICE_URL: http://bot-runtime-service:8087
+      ANALYTICS_SERVICE_URL: http://analytics-service:8088
+      WEBHOOK_SERVICE_URL: http://webhook-service:8089
+      AUDIT_SERVICE_URL: http://audit-service:8090
+      KNOWLEDGE_SERVICE_URL: http://knowledge-service:8091
+      CRM_SERVICE_URL: http://crm-service:8092
+      AUTOMATION_SERVICE_URL: http://automation-service:8093
+      ADMIN_SERVICE_URL: http://admin-service:8094
+      CHANNEL_SERVICE_URL: http://channel-service:8095
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido. Copia .env a .env y completa el valor.}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200,http://localhost:3000}
+    depends_on:
+      redis:
+        condition: service_healthy
+      identity-service:
+        condition: service_healthy
+      api-key-service:
+        condition: service_healthy
+      subscription-service:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
+      bot-catalog-service:
+        condition: service_healthy
+      bot-runtime-service:
+        condition: service_healthy
+      analytics-service:
+        condition: service_healthy
+      webhook-service:
+        condition: service_healthy
+      audit-service:
+        condition: service_healthy
+      knowledge-service:
+        condition: service_healthy
+      crm-service:
+        condition: service_healthy
+      automation-service:
+        condition: service_healthy
+      admin-service:
+        condition: service_healthy
+      channel-service:
+        condition: service_healthy
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  # Bus de eventos (opcional). Sin este servicio los demás usan eventos en NoOp.
+  # Para usarlo: docker compose --profile rabbitmq up -d (y EVENTS_RABBITMQ_ENABLED=true en crm/automation).
+  rabbitmq:
+    profiles:
+      - rabbitmq
+    image: rabbitmq:3-management-alpine
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_DEFAULT_VHOST: /
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "check_running"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  identity-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: identity-service
+    container_name: identity-service
+    ports:
+      - "8081:8081"
+    environment:
+      SERVER_PORT: 8081
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido.}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
+      H2_CONSOLE_ENABLED: ${H2_CONSOLE_ENABLED:-false}
+      H2_WEB_ALLOW_OTHERS: ${H2_WEB_ALLOW_OTHERS:-false}
+      SEED_DEMO_USERS_ENABLED: ${SEED_DEMO_USERS_ENABLED:-false}
+      AUDIT_SERVICE_URL: http://audit-service:8090
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200,http://localhost:3000}
+      SUBSCRIPTION_SERVICE_URL: http://subscription-service:8084
+      NOTIFICATION_SERVICE_URL: http://notification-service:8082
+      VERIFICATION_BASE_URL: ${VERIFICATION_BASE_URL:-http://localhost:8080}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      EVENTS_RABBITMQ_ENABLED: ${EVENTS_RABBITMQ_ENABLED:-false}
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8081/actuator/health"]
+      interval: 10s
+      timeout: 10s
+      retries: 9
+      start_period: 70s
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: notification-service
+    container_name: notification-service
+    ports:
+      - "8082:8082"
+    environment:
+      SERVER_PORT: 8082
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:4200}
+      # SMTP: requiere MAIL_USERNAME + MAIL_PASSWORD en .env. Si no estan, EMAIL_MODE debe ser "log".
+      # Para Gmail: usar App Password (no la clave normal) y EMAIL_FROM como "noreply <tu@gmail.com>".
+      EMAIL_MODE: ${EMAIL_MODE:-log}
+      MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      EMAIL_FROM: ${EMAIL_FROM:-noreply@example.com}
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8082/actuator/health/liveness"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  api-key-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: api-key-service
+    container_name: api-key-service
+    ports:
+      - "8085:8085"
+    environment:
+      SERVER_PORT: 8085
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido.}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
+      H2_CONSOLE_ENABLED: ${H2_CONSOLE_ENABLED:-false}
+      AUDIT_SERVICE_URL: http://audit-service:8090
+      IDENTITY_SERVICE_URL: http://identity-service:8081
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8085/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+  bot-catalog-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: bot-catalog-service
+    container_name: bot-catalog-service
+    ports:
+      - "8086:8086"
+    environment:
+      SERVER_PORT: 8086
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido.}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
+      H2_CONSOLE_ENABLED: ${H2_CONSOLE_ENABLED:-false}
+      AUDIT_SERVICE_URL: http://audit-service:8090
+      IDENTITY_SERVICE_URL: http://identity-service:8081
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      EVENTS_RABBITMQ_ENABLED: ${EVENTS_RABBITMQ_ENABLED:-false}
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8086/actuator/health"]
+      interval: 10s
+      timeout: 10s
+      retries: 6
+      start_period: 60s
+
+  subscription-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: subscription-service
+    container_name: subscription-service
+    ports:
+      - "8084:8084"
+    environment:
+      SERVER_PORT: 8084
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido.}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
+      H2_CONSOLE_ENABLED: ${H2_CONSOLE_ENABLED:-false}
+      AUDIT_SERVICE_URL: http://audit-service:8090
+      IDENTITY_SERVICE_URL: http://identity-service:8081
+      NOTIFICATION_SERVICE_URL: http://notification-service:8082
+      BOT_CATALOG_SERVICE_URL: http://bot-catalog-service:8086
+      WEBHOOK_SERVICE_URL: http://webhook-service:8089
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:4200}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      EVENTS_RABBITMQ_ENABLED: ${EVENTS_RABBITMQ_ENABLED:-false}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_started
+      bot-catalog-service:
+        condition: service_healthy
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8084/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  payment-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: payment-service
+    container_name: payment-service
+    ports:
+      - "8083:8083"
+    environment:
+      SERVER_PORT: 8083
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido.}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
+      IDENTITY_SERVICE_URL: http://identity-service:8081
+      SUBSCRIPTION_SERVICE_URL: http://subscription-service:8084
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:4200}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
+      MERCADOPAGO_ACCESS_TOKEN: ${MERCADOPAGO_ACCESS_TOKEN:-}
+      MERCADOPAGO_WEBHOOK_SECRET: ${MERCADOPAGO_WEBHOOK_SECRET:-}
+      # En produccion REQUIRE_WEBHOOK_SECRET=true (default). Solo poner false para test local.
+      REQUIRE_WEBHOOK_SECRET: ${REQUIRE_WEBHOOK_SECRET:-true}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      EVENTS_RABBITMQ_ENABLED: ${EVENTS_RABBITMQ_ENABLED:-false}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+      subscription-service:
+        condition: service_healthy
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8083/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+  bot-runtime-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: bot-runtime-service
+    container_name: bot-runtime-service
+    ports:
+      - "8087:8087"
+    environment:
+      SERVER_PORT: 8087
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
+      BOT_CATALOG_SERVICE_URL: http://bot-catalog-service:8086
+      SUBSCRIPTION_SERVICE_URL: http://subscription-service:8084
+      KNOWLEDGE_SERVICE_URL: http://knowledge-service:8091
+      WEBHOOK_SERVICE_URL: http://webhook-service:8089
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      EVENTS_RABBITMQ_ENABLED: ${EVENTS_RABBITMQ_ENABLED:-false}
+    depends_on:
+      bot-catalog-service:
+        condition: service_healthy
+      subscription-service:
+        condition: service_healthy
+      knowledge-service:
+        condition: service_healthy
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8087/actuator/health"]
+      interval: 20s
+      timeout: 10s
+      retries: 6
+      start_period: 90s
+
+  analytics-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: analytics-service
+    container_name: analytics-service
+    ports:
+      - "8088:8088"
+    environment:
+      SERVER_PORT: 8088
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido.}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
+      SUBSCRIPTION_SERVICE_URL: http://subscription-service:8084
+      BOT_CATALOG_SERVICE_URL: http://bot-catalog-service:8086
+      BOT_RUNTIME_SERVICE_URL: http://bot-runtime-service:8087
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      EVENTS_RABBITMQ_ENABLED: ${EVENTS_RABBITMQ_ENABLED:-false}
+    depends_on:
+      subscription-service:
+        condition: service_healthy
+      bot-catalog-service:
+        condition: service_healthy
+      bot-runtime-service:
+        condition: service_healthy
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8088/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+  webhook-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: webhook-service
+    container_name: webhook-service
+    ports:
+      - "8089:8089"
+    environment:
+      SERVER_PORT: 8089
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido.}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
+      H2_CONSOLE_ENABLED: ${H2_CONSOLE_ENABLED:-false}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      EVENTS_RABBITMQ_ENABLED: ${EVENTS_RABBITMQ_ENABLED:-false}
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8089/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+  audit-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: audit-service
+    container_name: audit-service
+    ports:
+      - "8090:8090"
+    environment:
+      SERVER_PORT: 8090
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido.}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
+      H2_CONSOLE_ENABLED: ${H2_CONSOLE_ENABLED:-false}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      EVENTS_RABBITMQ_ENABLED: ${EVENTS_RABBITMQ_ENABLED:-false}
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8090/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+  knowledge-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: knowledge-service
+    container_name: knowledge-service
+    ports:
+      - "8091:8091"
+    environment:
+      SERVER_PORT: 8091
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido.}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
+      H2_CONSOLE_ENABLED: ${H2_CONSOLE_ENABLED:-false}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      BOT_CATALOG_SERVICE_URL: http://bot-catalog-service:8086
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
+    depends_on:
+      bot-catalog-service:
+        condition: service_healthy
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8091/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+  crm-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: crm-service
+    container_name: crm-service
+    ports:
+      - "8092:8092"
+    environment:
+      SERVER_PORT: 8092
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido.}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
+      H2_CONSOLE_ENABLED: ${H2_CONSOLE_ENABLED:-false}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      # Sin RabbitMQ: false; con RabbitMQ: true. Sin depender del contenedor para que el stack arranque igual.
+      EVENTS_RABBITMQ_ENABLED: ${EVENTS_RABBITMQ_ENABLED:-false}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200,http://localhost:3000}
+    depends_on:
+      bot-catalog-service:
+        condition: service_healthy
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8092/actuator/health"]
+      interval: 10s
+      timeout: 10s
+      retries: 9
+      start_period: 70s
+
+  automation-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: automation-service
+    container_name: automation-service
+    ports:
+      - "8093:8093"
+    environment:
+      SERVER_PORT: 8093
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido.}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
+      H2_CONSOLE_ENABLED: ${H2_CONSOLE_ENABLED:-false}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      EVENTS_RABBITMQ_ENABLED: ${EVENTS_RABBITMQ_ENABLED:-false}
+      NOTIFICATION_SERVICE_URL: http://notification-service:8082
+      CRM_SERVICE_URL: http://crm-service:8092
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200,http://localhost:3000}
+    depends_on:
+      crm-service:
+        condition: service_healthy
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8093/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+  admin-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: admin-service
+    container_name: admin-service
+    ports:
+      - "8094:8094"
+    environment:
+      SERVER_PORT: 8094
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido.}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
+      IDENTITY_SERVICE_URL: http://identity-service:8081
+      SUBSCRIPTION_SERVICE_URL: http://subscription-service:8084
+      BOT_CATALOG_SERVICE_URL: http://bot-catalog-service:8086
+      PAYMENT_SERVICE_URL: http://payment-service:8083
+    depends_on:
+      identity-service:
+        condition: service_healthy
+      subscription-service:
+        condition: service_healthy
+      bot-catalog-service:
+        condition: service_healthy
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8094/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  channel-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: channel-service
+    container_name: channel-service
+    ports:
+      - "8095:8095"
+    environment:
+      SERVER_PORT: 8095
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      BOT_RUNTIME_SERVICE_URL: http://bot-runtime-service:8087
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET no esta definido.}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY no esta definido.}
+      META_VERIFY_TOKEN: ${META_VERIFY_TOKEN:-}
+      META_APP_SECRET: ${META_APP_SECRET:-}
+      SPRING_DATASOURCE_URL: jdbc:h2:mem:channeldb
+    depends_on:
+      bot-runtime-service:
+        condition: service_healthy
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8095/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # ------------------------------------------------------------------
+  # Frontend (Angular + nginx)
+  # Sirve el SPA y aplica security headers / SPA fallback.
+  # El entrypoint inyecta /assets/config.json desde env vars en runtime.
+  # ------------------------------------------------------------------
+  frontend:
+    build:
+      context: ../bot-platform-dashboard/bot-platform-dashboard
+      dockerfile: Dockerfile
+    container_name: bot-platform-frontend
+    ports:
+      - "${FRONTEND_PORT:-4200}:80"
+    environment:
+      # Por defecto en dev se llama al gateway via el host (localhost:8080).
+      # En docker-compose.prod.yml se sobreescribe a "" (mismo origen) cuando hay reverse proxy.
+      API_BASE_URL: ${FRONTEND_API_BASE_URL:-http://localhost:8080}
+      AUTH_API_BASE_URL: ${FRONTEND_AUTH_API_BASE_URL:-http://localhost:8080}
+      API_VERSION_PREFIX: ${FRONTEND_API_VERSION_PREFIX:-/api/v1}
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    networks:
+      - botplatform
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+networks:
+  botplatform:
+    driver: bridge

@@ -1,0 +1,62 @@
+# =====================================================================
+# Bot Platform - TLS / Reverse Proxy (Caddy)
+# =====================================================================
+# Reverse proxy publico con TLS automatico via Let's Encrypt.
+# Termina HTTPS en el borde y pasa HTTP plano al frontend / api-gateway.
+#
+# Uso:
+#   docker compose \
+#     -f docker-compose.yml \
+#     -f docker-compose.postgres.yml \
+#     -f docker-compose.prod.yml \
+#     -f docker-compose.tls.yml \
+#     up -d
+#
+# Requisitos:
+#   - Puertos 80 y 443 abiertos en el firewall (los abre bootstrap.sh).
+#   - DNS apuntando a la IP de la VM (registros A en Cloudflare/Route53).
+#   - El archivo docker/caddy/Caddyfile generado por scripts/deploy.sh
+#     (a partir del template Caddyfile.template).
+#
+# Cuando se levanta este override:
+#   - api-gateway ya no expone 8080 al host (queda interno).
+#   - frontend ya no expone 4200 al host (queda interno).
+#   - Solo 80/443 quedan accesibles publicamente, atendidos por Caddy.
+# =====================================================================
+
+services:
+  caddy:
+    image: caddy:2.8-alpine
+    container_name: caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"   # HTTP/3
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data       # certificados Let's Encrypt
+      - caddy-config:/config
+    networks:
+      - botplatform
+    depends_on:
+      - api-gateway
+      - frontend
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    mem_limit: 256m
+
+  # Override: el gateway ya no expone puerto al host (todo va via Caddy)
+  api-gateway:
+    ports: !reset []
+
+  # Override: el frontend ya no expone puerto al host (todo va via Caddy)
+  frontend:
+    ports: !reset []
+
+volumes:
+  caddy-data:
+  caddy-config:

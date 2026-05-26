@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.tomirapaccioni.botplatform</groupId>
+    <artifactId>plataforma-de-bots</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>plataforma-de-bots</name>
+    <description>Agregador de microservicios Bot Platform</description>
+
+    <!-- POM agregador: permite abrir un unico proyecto en el IDE y ejecutar cualquier microservicio -->
+    <modules>
+        <module>platform-api-contracts</module>
+        <module>platform-events</module>
+        <module>logging-config</module>
+        <module>api-gateway</module>
+        <module>analytics-service</module>
+        <module>api-key-service</module>
+        <module>bot-catalog-service</module>
+        <module>bot-runtime-service</module>
+        <module>identity-service</module>
+        <module>notification-service</module>
+        <module>payment-service</module>
+        <module>subscription-service</module>
+        <module>webhook-service</module>
+        <module>audit-service</module>
+        <module>knowledge-service</module>
+        <module>crm-service</module>
+        <module>automation-service</module>
+        <module>admin-service</module>
+        <module>channel-service</module>
+        <module>e2e-tests</module>
+    </modules>
+</project>

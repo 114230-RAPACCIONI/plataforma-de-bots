@@ -1,0 +1,4 @@
+com.tomirapaccioni.botplatform.logging.config.LoggingServletAutoConfiguration
+com.tomirapaccioni.botplatform.logging.config.LoggingReactiveAutoConfiguration
+com.tomirapaccioni.botplatform.logging.config.MdcUserIdFromAuthFilterConfiguration
+com.tomirapaccioni.botplatform.logging.config.ProductionSecretsAutoConfiguration

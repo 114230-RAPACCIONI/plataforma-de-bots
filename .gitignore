@@ -1,0 +1,53 @@
+# Variables de entorno (no subir secretos)
+.env
+.env.local
+.env.*.local
+
+# Credenciales locales (SMTP, etc.) - no subir
+**/application-local.properties
+
+# Logs del script de arranque
+logs/
+
+# Maven - directorio de compilación
+target/
+**/target/
+
+# JaCoCo (cobertura de tests)
+*.exec
+
+# IDE - IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+
+# IDE - Eclipse
+.project
+.settings/
+.classpath
+
+# IDE - VSCode / Cursor
+.vscode/
+.cursor/
+
+# Archivos compilados Java
+*.class
+*.jar
+!**/lib/*.jar
+
+# Archivos de sistema
+.DS_Store
+Thumbs.db
+*.log
+
+# Merge y editores
+*.orig
+*.swp
+*.swo
+*~
+
+# Node (si hay frontend en el mismo repo)
+node_modules/
+dist/

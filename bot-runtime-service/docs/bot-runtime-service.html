@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>bot-runtime-service — Documentación técnica</title>
+  <style>
+    :root { --bg: #0f172a; --surface: #1e293b; --text: #e2e8f0; --muted: #94a3b8; --accent: #6366f1; --border: #334155; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; margin: 0; padding: 2rem; max-width: 900px; margin-left: auto; margin-right: auto; }
+    h1 { font-size: 1.75rem; border-bottom: 2px solid var(--accent); padding-bottom: 0.5rem; margin-top: 2rem; }
+    h1:first-of-type { margin-top: 0; }
+    h2 { font-size: 1.25rem; color: var(--accent); margin-top: 2rem; }
+    h3 { font-size: 1rem; margin-top: 1.25rem; }
+    p { margin: 0.5rem 0; color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.9rem; }
+    th, td { border: 1px solid var(--border); padding: 0.5rem 0.75rem; text-align: left; }
+    th { background: var(--surface); color: var(--text); font-weight: 600; }
+    tr:nth-child(even) { background: rgba(30,41,59,0.5); }
+    code { background: var(--surface); padding: 0.15rem 0.4rem; border-radius: 4px; font-size: 0.85em; }
+    pre { background: var(--surface); padding: 1rem; border-radius: 6px; overflow-x: auto; font-size: 0.85rem; border: 1px solid var(--border); }
+    ul { margin: 0.5rem 0; padding-left: 1.5rem; color: var(--muted); }
+    .badge { display: inline-block; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 600; }
+    .badge-internal { background: #1e3a8a; color: #bfdbfe; }
+    .badge-public { background: #065f46; color: #a7f3d0; }
+    .checklist { list-style: none; padding-left: 0; }
+    .checklist li { padding: 0.25rem 0; padding-left: 1.5rem; position: relative; color: var(--muted); }
+    .checklist li::before { content: "☑"; position: absolute; left: 0; color: #22c55e; }
+  </style>
+</head>
+<body>
+
+  <h1>bot-runtime-service</h1>
+  <p>Documentación técnica oficial — Bot Platform. Motor del bot: orquestador, contexto de conversación, detección de intención (OpenAI) y ejecución de acciones.</p>
+
+  <h2>1. Overview</h2>
+  <h3>Responsabilidad</h3>
+  <p>Procesar mensajes de usuario hacia un bot: validar bot activo (bot-catalog), suscripción y límites (subscription-service), mantener contexto de conversación, detectar intención con OpenAI, ejecutar acción (p. ej. AI_RESPONSE), registrar uso de mensajes y persistir conversaciones.</p>
+  <h3>Qué problema resuelve</h3>
+  <ul>
+    <li>Un único punto de entrada para enviar mensajes a un bot (POST /api/bot/message).</li>
+    <li>Autorización: X-API-Key validada por el gateway → X-Internal-Key + X-User-Id hacia este servicio; o JWT en gateway (si se añade resolución de userId).</li>
+    <li>Límites de plan: can-process-message, record-message vía subscription-service.</li>
+    <li>Resúmenes de conversaciones para analytics (GET /api/internal/conversations).</li>
+  </ul>
+  <h3>Qué NO hace</h3>
+  <ul>
+    <li>No gestiona CRUD de bots (bot-catalog-service).</li>
+    <li>No gestiona suscripciones ni pagos (solo consulta subscription-service).</li>
+    <li>No valida API Key (lo hace el gateway con api-key-service).</li>
+  </ul>
+
+  <h2>2. Arquitectura</h2>
+  <pre>
+┌─────────────────────────────────────────────────────────────────┐
+│  BotMessageController (/api/bot/message, /api/bot/health)         │
+│  InternalController (/api/internal/conversations)                 │
+└───────────────────────────────┬─────────────────────────────────┘
+                                │
+┌───────────────────────────────▼─────────────────────────────────┐
+│  BotOrchestrator (processMessage: validaciones, contexto, IA)    │
+│  MessageService, ActionService, IntentMappingService              │
+└───────────────────────────────┬─────────────────────────────────┘
+                                │
+┌───────────────────────────────▼─────────────────────────────────┐
+│  BotCatalogClient, SubscriptionClient, OpenAIClient               │
+│  ConversationContextRepository, dominio (Bot, Subscription…)    │
+└─────────────────────────────────────────────────────────────────┘
+  </pre>
+  <h3>Dependencias externas</h3>
+  <ul>
+    <li><strong>bot-catalog-service:</strong> GET /api/internal/bots/{botId}, /active, /config, /by-user/{userId} (X-Internal-Key).</li>
+    <li><strong>subscription-service:</strong> GET /api/subscriptions/active, can-create-bot, can-process-message, usage; POST record-message (X-Internal-Key, X-User-Id).</li>
+    <li><strong>OpenAI API:</strong> detección de intención y generación de respuestas (config: api-key, model, temperature, max-tokens).</li>
+  </ul>
+  <h3>Quién lo llama</h3>
+  <ul>
+    <li><strong>Clientes (vía gateway):</strong> POST /api/bot/message con X-API-Key (gateway valida y añade X-Internal-Key + X-User-Id) o con JWT. GET /api/bot/health público.</li>
+    <li><strong>analytics-service (directo):</strong> GET /api/internal/conversations con X-Internal-Key y X-User-Id.</li>
+  </ul>
+
+  <h2>3. Endpoints</h2>
+  <table>
+    <thead>
+      <tr><th>Método</th><th>URL</th><th>Descripción</th><th>Seguridad</th><th>Request / Response</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>POST</td><td>/api/bot/message</td><td>Procesar mensaje del usuario</td><td>X-Internal-Key + X-User-Id (gateway añade desde X-API-Key)</td><td>Body: BotRequestDTO (botId, userId, message, sessionId?, metadata?). Response: 200 BotResponseDTO</td></tr>
+      <tr><td>GET</td><td>/api/bot/health</td><td>Health check</td><td><span class="badge badge-public">Público</span></td><td>Response: 200 { status, service }</td></tr>
+      <tr><td>GET</td><td>/api/internal/conversations</td><td>Resúmenes de conversaciones del usuario</td><td><span class="badge badge-internal">X-Internal-Key + X-User-Id</span></td><td>Response: 200 List&lt;ConversationSummaryDTO&gt;</td></tr>
+    </tbody>
+  </table>
+
+  <h2>4. Modelo de datos (flujo)</h2>
+  <ul>
+    <li><strong>BotRequestDTO:</strong> botId, userId, message, sessionId?, metadata?.</li>
+    <li><strong>BotResponseDTO:</strong> message, sessionId, success, errorMessage, errorCode, timestamp, actionResult?, requiresConfirmation?, confirmationMessage?, requiresMoreInfo?, requiredInfoType?, metadata?.</li>
+    <li><strong>ConversationSummaryDTO:</strong> sessionId, botId, userId, messageCount, lastActivity.</li>
+    <li><strong>Persistencia:</strong> ConversationContext (sessionId, botId, userId, mensajes, state, startTime, lastActivity).</li>
+  </ul>
+
+  <h2>5. Flujos principales</h2>
+  <h3>Procesar mensaje</h3>
+  <p>Cliente envía POST /api/bot/message con X-API-Key (o el gateway reenvía con X-Internal-Key + X-User-Id). El servicio: 1) Comprueba userId en SecurityContext (header). 2) Valida bot activo (bot-catalog). 3) Obtiene suscripción activa y puede procesar mensaje (subscription). 4) Obtiene o crea contexto de conversación. 5) Añade mensaje, detecta intención (OpenAI), ejecuta acción (AI_RESPONSE). 6) Registra uso en subscription (record-message). 7) Devuelve BotResponseDTO.</p>
+  <h3>Conversaciones para analytics</h3>
+  <p>analytics-service llama GET /api/internal/conversations con X-Internal-Key y X-User-Id (directo a este servicio, no por gateway). Devuelve lista de resúmenes por usuario.</p>
+
+  <h2>6. Configuración requerida</h2>
+  <table>
+    <thead>
+      <tr><th>Variable</th><th>Descripción</th><th>Producción</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>SERVER_PORT</td><td>Puerto HTTP (default 8087)</td><td>Opcional</td></tr>
+      <tr><td>INTERNAL_KEY</td><td>X-Internal-Key (gateway y analytics)</td><td>Obligatorio</td></tr>
+      <tr><td>BOT_CATALOG_SERVICE_URL</td><td>URL bot-catalog-service</td><td>Obligatorio</td></tr>
+      <tr><td>SUBSCRIPTION_SERVICE_URL</td><td>URL subscription-service</td><td>Obligatorio</td></tr>
+      <tr><td>OPENAI_API_KEY</td><td>API key OpenAI</td><td>Obligatorio para IA</td></tr>
+      <tr><td>OPENAI_MODEL, OPENAI_TEMPERATURE, OPENAI_MAX_TOKENS</td><td>Parámetros OpenAI</td><td>Recomendado</td></tr>
+      <tr><td>SPRING_DATASOURCE_*</td><td>BD (H2 dev; PostgreSQL prod)</td><td>Obligatorio en prod</td></tr>
+    </tbody>
+  </table>
+
+  <h2>7. Consideraciones técnicas</h2>
+  <ul>
+    <li><strong>Autenticación:</strong> Solo InternalKeyAuthenticationFilter. Para /api/bot/message y /api/internal/** exige X-Internal-Key (si configurado) y para establecer userId exige X-User-Id. El gateway añade ambos cuando el cliente envía X-API-Key (validada con api-key-service).</li>
+    <li><strong>Gateway:</strong> /api/bot/message y /api/bot/health enrutados a este servicio. /api/internal/conversations no pasa por gateway (analytics llama directo).</li>
+    <li><strong>GlobalExceptionHandler:</strong> VALIDATION_ERROR, BAD_REQUEST, CONFLICT, INTERNAL_ERROR con error, message, timestamp.</li>
+  </ul>
+
+  <h2>8. Checklist Production Ready</h2>
+  <ul class="checklist">
+    <li>POST /api/bot/message con validación de bot, suscripción y límites.</li>
+    <li>GET /api/bot/health público; GET /api/internal/conversations para analytics.</li>
+    <li>Integración bot-catalog (internal) y subscription (active, can-process-message, record-message).</li>
+    <li>OpenAI configurado; persistencia de contexto de conversación.</li>
+    <li>INTERNAL_KEY en prod; gateway añade X-User-Id desde API Key.</li>
+    <li>Documentación: un único HTML por microservicio (este archivo).</li>
+  </ul>
+
+</body>
+</html>

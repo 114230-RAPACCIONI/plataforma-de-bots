@@ -1,0 +1,6 @@
+target/
+.idea/
+*.iml
+.git/
+*.md
+.DS_Store
