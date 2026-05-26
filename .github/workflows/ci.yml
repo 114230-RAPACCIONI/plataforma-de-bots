@@ -1,3 +1,4 @@
+
 # =====================================================================
 # Bot Platform - Continuous Integration (BLOQUE 9)
 # =====================================================================
@@ -37,9 +38,25 @@ jobs:
       fail-fast: false
       matrix:
         java: ["17"]
+        
+name: Java CI
+
+on:
+  pull_request:
+    branches: [ main, develop ]
+  push:
+    branches: [ develop ]
+
+jobs:
+  build:
+
+    runs-on: ubuntu-latest
+
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
 
       - name: Set up JDK ${{ matrix.java }}
         uses: actions/setup-java@v4
@@ -121,3 +138,13 @@ jobs:
           ignore-unfixed: true
           format: table
           exit-code: "0"
+
+      - name: Set JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Build and test
+        run: mvn clean verify
+
