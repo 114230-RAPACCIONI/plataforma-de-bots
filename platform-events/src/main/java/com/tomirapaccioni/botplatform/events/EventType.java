@@ -12,12 +12,14 @@ public enum EventType {
     CONVERSATION_CLOSED("conversation.closed"),
 
     SUBSCRIPTION_UPDATED("subscription.updated"),
+    SUBSCRIPTION_EXPIRED("subscription.expired"),
     LIMIT_REACHED("limit.reached"),
 
     PAYMENT_APPROVED("payment.approved"),
     PAYMENT_FAILED("payment.failed"),
 
     USER_REGISTERED("user.registered"),
+    USER_DELETED("user.deleted"),
     BOT_PUBLISHED("bot.published"),
 
     CONTACT_CREATED("contact.created"),

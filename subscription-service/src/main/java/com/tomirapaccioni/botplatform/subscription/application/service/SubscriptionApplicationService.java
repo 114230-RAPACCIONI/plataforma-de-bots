@@ -19,6 +19,7 @@ import com.tomirapaccioni.botplatform.subscription.infrastructure.persistence.Us
 import com.tomirapaccioni.botplatform.subscription.infrastructure.persistence.UsageRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +35,9 @@ import java.util.Optional;
 @Service
 @RequiredArgsConstructor
 public class SubscriptionApplicationService {
+
+    @Value("${app.events.rabbitmq.enabled:false}")
+    private boolean eventsRabbitmqEnabled;
 
     private final SubscriptionRepository subscriptionRepository;
     private final UsageRepository usageRepository;
@@ -107,7 +111,9 @@ public class SubscriptionApplicationService {
         sub.setPlan(newPlan);
         Subscription saved = subscriptionRepository.save(sub);
         auditClient.record(userId, "change_plan", "subscription", null, planFrom + "->" + newPlan.name());
-        webhookClient.dispatch(userId, "plan_upgraded", Map.of("plan", newPlan.name(), "previousPlan", planFrom));
+        if (!eventsRabbitmqEnabled) {
+            webhookClient.dispatch(userId, "plan_upgraded", Map.of("plan", newPlan.name(), "previousPlan", planFrom));
+        }
         platformEventPublisher.publish(EventType.SUBSCRIPTION_UPDATED, userId, Map.of(
                 EventPayloadKeys.PLAN, newPlan.name(),
                 EventPayloadKeys.STATUS, sub.getStatus().name(),
@@ -147,6 +153,24 @@ public class SubscriptionApplicationService {
 
     public int getMessageLimit(SubscriptionPlan plan) {
         return plan.getMessageLimit();
+    }
+
+    /**
+     * Límites de rate (rpm/rpd) según el plan activo del usuario. Para el gateway.
+     */
+    public Map<String, Object> getRateLimitsForUser(Long userId) {
+        SubscriptionPlan plan = SubscriptionPlan.FREE;
+        if (userId != null) {
+            Optional<Subscription> opt = getActiveSubscription(userId);
+            if (opt.isPresent()) {
+                plan = opt.get().getPlan();
+            }
+        }
+        return Map.of(
+                "rate_limit_rpm", plan.getRateLimitRpm(),
+                "rate_limit_rpd", plan.getRateLimitRpd(),
+                "plan", plan.name()
+        );
     }
 
     public boolean canCreateBot(Long userId, int currentBotCount) {
@@ -232,8 +256,8 @@ public class SubscriptionApplicationService {
     @Transactional
     public Usage recordMessage(Long userId, String idempotencyKey) {
         if (idempotencyKey != null && !idempotencyKey.isBlank()) {
-            if (usageIdempotencyRepository.existsByIdempotencyKey(idempotencyKey)) {
-                log.debug("Idempotencia: clave {} ya procesada, no se incrementa uso", idempotencyKey);
+            if (usageIdempotencyRepository.existsByUserIdAndIdempotencyKey(userId, idempotencyKey)) {
+                log.debug("Idempotencia: userId={} clave {} ya procesada, no se incrementa uso", userId, idempotencyKey);
                 YearMonth current = YearMonth.now();
                 return usageRepository.findByUserIdAndPeriodYearAndPeriodMonth(userId, current.getYear(), current.getMonthValue())
                         .orElseThrow(() -> new IllegalStateException("Usage no encontrado para userId=" + userId));
@@ -244,7 +268,7 @@ public class SubscriptionApplicationService {
                         .userId(userId)
                         .build());
             } catch (DataIntegrityViolationException e) {
-                log.debug("Idempotencia: clave {} ya insertada por otro hilo", idempotencyKey);
+                log.debug("Idempotencia: userId={} clave {} ya insertada por otro hilo", userId, idempotencyKey);
                 YearMonth current = YearMonth.now();
                 return usageRepository.findByUserIdAndPeriodYearAndPeriodMonth(userId, current.getYear(), current.getMonthValue())
                         .orElseThrow(() -> new IllegalStateException("Usage no encontrado para userId=" + userId));
@@ -271,7 +295,9 @@ public class SubscriptionApplicationService {
                 Map<String, Object> limitPayload = Map.of(
                         EventPayloadKeys.MESSAGE_COUNT, usage.getMessageCount(),
                         EventPayloadKeys.MESSAGE_LIMIT, limit);
-                webhookClient.dispatch(userId, "limit_reached", limitPayload);
+                if (!eventsRabbitmqEnabled) {
+                    webhookClient.dispatch(userId, "limit_reached", limitPayload);
+                }
                 platformEventPublisher.publish(EventType.LIMIT_REACHED, userId, limitPayload);
             }
         }
@@ -313,7 +339,9 @@ public class SubscriptionApplicationService {
         if (user != null && user.email != null) {
             notificationClient.sendSubscriptionActivated(user.email, user.name, plan.name());
         }
-        webhookClient.dispatch(userId, "plan_upgraded", Map.of("plan", plan.name(), "source", "payment"));
+        if (!eventsRabbitmqEnabled) {
+            webhookClient.dispatch(userId, "plan_upgraded", Map.of("plan", plan.name(), "source", "payment"));
+        }
         platformEventPublisher.publish(EventType.SUBSCRIPTION_UPDATED, userId, Map.of(
                 EventPayloadKeys.PLAN, plan.name(),
                 EventPayloadKeys.STATUS, SubscriptionStatus.ACTIVE.name()));
@@ -330,7 +358,9 @@ public class SubscriptionApplicationService {
                 if (user != null && user.email != null) {
                     notificationClient.sendPaymentFailed(user.email, user.name, sub.getPlan().name());
                 }
-                webhookClient.dispatch(userId, "payment_failed", Map.of("plan", sub.getPlan().name()));
+                if (!eventsRabbitmqEnabled) {
+                    webhookClient.dispatch(userId, "payment_failed", Map.of("plan", sub.getPlan().name()));
+                }
             }
         });
     }

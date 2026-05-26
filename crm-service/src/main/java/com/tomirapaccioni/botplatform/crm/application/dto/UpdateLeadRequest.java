@@ -10,4 +10,8 @@ public class UpdateLeadRequest {
     private String stage;
 
     private Long assignedTo;
+
+    /** JSON con campos personalizados (se guarda en Lead.metadata). */
+    @Size(max = 4096)
+    private String metadata;
 }

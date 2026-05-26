@@ -31,4 +31,10 @@ public interface AuthService {
     void resetPassword(ResetPasswordRequestDTO request);
 
     void changePassword(Long userId, ChangePasswordRequestDTO request);
+
+    /** Logout puntual: revoca el refresh token recibido. */
+    void logout(String refreshToken);
+
+    /** Logout-all: revoca todos los refresh tokens del usuario (cambio password, sospecha). */
+    int logoutAll(Long userId);
 }

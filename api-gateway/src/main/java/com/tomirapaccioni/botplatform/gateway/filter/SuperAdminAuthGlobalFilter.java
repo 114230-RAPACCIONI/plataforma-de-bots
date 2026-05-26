@@ -15,23 +15,31 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 /**
- * Para rutas /api/admin/** exige JWT con rol ROLE_SUPER_ADMIN.
+ * Para rutas /api/v1/admin/** exige JWT con rol ROLE_SUPER_ADMIN.
  * Si no hay token o no tiene el rol, responde 401 o 403 con CORS.
  */
 @Slf4j
 @Component
 public class SuperAdminAuthGlobalFilter implements GlobalFilter, Ordered {
 
-    private static final String ADMIN_PATH_PREFIX = "/api/admin";
+    private static final String ADMIN_PATH_PREFIX = "/api/v1/admin";
     private static final String AUTHORIZATION = "Authorization";
 
     private final String jwtSecret;
     private final String corsAllowedOrigins;
 
     public SuperAdminAuthGlobalFilter(
-            @Value("${app.jwt.secret:${JWT_SECRET:mySecretKeyForJWTTokenGenerationThatShouldBeAtLeast256BitsLong}}") String jwtSecret,
+            @Value("${app.jwt.secret:${JWT_SECRET:}}") String jwtSecret,
             @Value("${CORS_ALLOWED_ORIGINS:http://localhost:4200,http://localhost:3000,http://localhost:5173,http://127.0.0.1:4200}") String corsAllowedOrigins) {
-        this.jwtSecret = jwtSecret != null ? jwtSecret : "";
+        // BLOQUE 9 - fail-secure: si no se configura JWT_SECRET, fallamos al arranque.
+        // Antes habia un default hardcodeado ("mySecretKeyForJWTTokenGeneration...") que
+        // permitia validar admin tokens con un secret conocido en caso de mala configuracion.
+        if (jwtSecret == null || jwtSecret.isBlank()) {
+            throw new IllegalStateException(
+                "JWT_SECRET no esta configurado en api-gateway (SuperAdminAuthGlobalFilter). "
+                    + "Sin este valor el gateway aceptaria tokens forjados. Define JWT_SECRET en .env.");
+        }
+        this.jwtSecret = jwtSecret;
         this.corsAllowedOrigins = corsAllowedOrigins != null ? corsAllowedOrigins : "";
     }
 

@@ -1,0 +1,71 @@
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+  evaluation_interval: 30s
+  external_labels:
+    cluster: bot-platform
+    env: local
+
+# =====================================================================
+# Bot Platform - Prometheus scrape config (BLOQUE 7 - observabilidad)
+# =====================================================================
+# Convencion:
+# - Cada microservicio expone /actuator/prometheus en su puerto interno.
+# - Usamos service discovery estatico apuntando al nombre del servicio
+#   en docker-compose (ej. identity-service:8081).
+# =====================================================================
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']
+        labels:
+          service: prometheus
+
+  - job_name: spring-boot-services
+    metrics_path: /actuator/prometheus
+    scrape_interval: 15s
+    static_configs:
+      - targets: ['api-gateway:8080']
+        labels: { service: api-gateway }
+      - targets: ['identity-service:8081']
+        labels: { service: identity-service }
+      - targets: ['bot-runtime-service:8082']
+        labels: { service: bot-runtime-service }
+      - targets: ['payment-service:8083']
+        labels: { service: payment-service }
+      - targets: ['subscription-service:8084']
+        labels: { service: subscription-service }
+      - targets: ['notification-service:8085']
+        labels: { service: notification-service }
+      - targets: ['bot-catalog-service:8086']
+        labels: { service: bot-catalog-service }
+      - targets: ['analytics-service:8087']
+        labels: { service: analytics-service }
+      - targets: ['knowledge-service:8088']
+        labels: { service: knowledge-service }
+      - targets: ['audit-service:8089']
+        labels: { service: audit-service }
+      - targets: ['automation-service:8090']
+        labels: { service: automation-service }
+      - targets: ['crm-service:8091']
+        labels: { service: crm-service }
+      - targets: ['webhook-service:8092']
+        labels: { service: webhook-service }
+      - targets: ['api-key-service:8093']
+        labels: { service: api-key-service }
+      - targets: ['admin-service:8094']
+        labels: { service: admin-service }
+      - targets: ['channel-service:8095']
+        labels: { service: channel-service }
+
+  - job_name: rabbitmq
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['rabbitmq:15692']
+        labels: { service: rabbitmq }
+
+  - job_name: postgres-exporter
+    static_configs:
+      - targets: ['postgres-exporter:9187']
+        labels: { service: postgres }

@@ -3,7 +3,9 @@ package com.tomirapaccioni.botplatform.webhook.controller;
 import com.tomirapaccioni.botplatform.webhook.WebhookServiceApplication;
 import com.tomirapaccioni.botplatform.webhook.config.security.CurrentUserProvider;
 import com.tomirapaccioni.botplatform.webhook.domain.IntegrationConfig;
+import com.tomirapaccioni.botplatform.webhook.dto.IntegrationTemplateResponseDTO;
 import com.tomirapaccioni.botplatform.webhook.service.IntegrationConfigService;
+import com.tomirapaccioni.botplatform.webhook.service.IntegrationTemplateService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +36,8 @@ class IntegrationControllerTest {
 
     @MockitoBean
     private IntegrationConfigService integrationConfigService;
+    @MockitoBean
+    private IntegrationTemplateService templateService;
     @MockitoBean
     private CurrentUserProvider currentUserProvider;
 
@@ -165,5 +169,36 @@ class IntegrationControllerTest {
         when(integrationConfigService.delete(1L, 10L)).thenReturn(false);
         mockMvc.perform(delete("/api/webhooks/integrations/1"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("GET /api/webhooks/integrations/templates - retorna lista (marketplace)")
+    void listTemplates_returns200() throws Exception {
+        IntegrationTemplateResponseDTO t = IntegrationTemplateResponseDTO.builder()
+                .id(1L).type("ZAPIER").name("Zapier").description("Conecta con Zapier")
+                .defaultEvents(List.of("message_processed")).build();
+        when(templateService.listTemplates()).thenReturn(List.of(t));
+        mockMvc.perform(get("/api/webhooks/integrations/templates"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].type").value("ZAPIER"));
+    }
+
+    @Test
+    @DisplayName("POST /api/webhooks/integrations/from-template/{id} - ok -> 201")
+    void createFromTemplate_ok_returns201() throws Exception {
+        when(currentUserProvider.getCurrentUserId()).thenReturn(Optional.of(10L));
+        IntegrationConfig created = IntegrationConfig.builder()
+                .id(1L).userId(10L).type("ZAPIER").name("Zapier (ZAPIER)")
+                .config("{\"url\":\"https://hooks.zapier.com/1\",\"events\":[\"message_processed\"],\"secret\":\"***\"}")
+                .active(true).createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now())
+                .build();
+        when(templateService.createFromTemplate(eq(1L), eq(10L), any())).thenReturn(Optional.of(created));
+        mockMvc.perform(post("/api/webhooks/integrations/from-template/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"url\":\"https://hooks.zapier.com/1\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.type").value("ZAPIER"));
     }
 }

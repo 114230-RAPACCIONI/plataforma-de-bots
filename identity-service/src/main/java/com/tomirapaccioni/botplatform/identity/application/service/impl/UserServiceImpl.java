@@ -46,7 +46,10 @@ public class UserServiceImpl implements UserService {
         if (userOpt.isEmpty()) return Optional.empty();
         User user = userOpt.get();
         if (!passwordEncoder.matches(password, user.getPasswordHash())) return Optional.empty();
-        if (!user.isActive()) return Optional.empty();
+        // Mantener bloqueo para estados no operativos (SUSPENDED/INACTIVE).
+        if (user.getStatus() == UserStatus.SUSPENDED || user.getStatus() == UserStatus.INACTIVE) {
+            return Optional.empty();
+        }
         return Optional.of(user);
     }
 

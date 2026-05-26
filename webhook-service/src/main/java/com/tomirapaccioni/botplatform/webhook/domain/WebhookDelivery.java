@@ -12,6 +12,8 @@ import java.time.LocalDateTime;
 @Table(name = "webhook_deliveries", indexes = {
     @Index(name = "idx_delivery_endpoint_id", columnList = "endpoint_id"),
     @Index(name = "idx_delivery_status_next", columnList = "status, next_retry_at")
+}, uniqueConstraints = {
+    @UniqueConstraint(name = "uk_delivery_endpoint_event", columnNames = {"endpoint_id", "event_id"})
 })
 @Data
 @Builder
@@ -25,6 +27,9 @@ public class WebhookDelivery {
 
     @Column(name = "endpoint_id", nullable = false)
     private Long endpointId;
+
+    @Column(name = "event_id", length = 255)
+    private String eventId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "event_type", nullable = false, length = 50)

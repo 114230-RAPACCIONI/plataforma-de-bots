@@ -300,7 +300,8 @@ class BotOrchestratorTest {
         void fallaIntentDeteccion_retornaError() {
             setupValidPreconditions();
             ConversationContext context = buildConversationContext();
-            when(messageService.getOrCreateContext(eq("session-123"), eq("bot-1"), eq("user-1"))).thenReturn(context);
+            when(messageService.getOrCreateContextWithCreated(eq("session-123"), eq("bot-1"), eq("user-1")))
+                    .thenReturn(new MessageService.GetOrCreateContextResult(context, false));
             when(openAIClient.detectIntent(anyString(), any())).thenThrow(new RuntimeException("Intent error"));
 
             BotResponseDTO response = botOrchestrator.processMessage(validRequest);
@@ -318,7 +319,8 @@ class BotOrchestratorTest {
             IntentResult intentResult = IntentResult.success(intent, "AI");
             ActionResult actionResult = ActionResult.success("Hola, ¿en qué puedo ayudarte?").build();
 
-            when(messageService.getOrCreateContext(eq("session-123"), eq("bot-1"), eq("user-1"))).thenReturn(context);
+            when(messageService.getOrCreateContextWithCreated(eq("session-123"), eq("bot-1"), eq("user-1")))
+                    .thenReturn(new MessageService.GetOrCreateContextResult(context, true));
             when(openAIClient.detectIntent(eq("Hola"), any())).thenReturn(
                     IntentDetectionDTO.builder().intentName("GREETING").confidence(0.9).entitiesJson("{}").detectionMethod("AI").build());
             when(actionService.executeAction(any(), any())).thenReturn(actionResult);
@@ -338,6 +340,7 @@ class BotOrchestratorTest {
             assertThat(payload.get("external_contact_id")).isEqualTo("session-123");
             verify(platformEventPublisher).publish(eq(EventType.CONVERSATION_CREATED), eq(1L), argThat(m ->
                     "bot-1".equals(m.get("botId")) && "api".equals(m.get("channel")) && "session-123".equals(m.get("externalContactId"))));
+            verify(platformEventPublisher).publish(eq(EventType.MESSAGE_RECEIVED), eq(1L), any());
             verify(platformEventPublisher).publish(eq(EventType.MESSAGE_RESPONDED), eq(1L), argThat(m ->
                     "GREETING".equals(m.get("intent")) && Boolean.TRUE.equals(m.get("success"))));
         }

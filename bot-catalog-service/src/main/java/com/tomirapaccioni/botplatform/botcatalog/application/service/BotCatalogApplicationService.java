@@ -5,6 +5,7 @@ import com.tomirapaccioni.botplatform.botcatalog.domain.BotConfig;
 import com.tomirapaccioni.botplatform.botcatalog.domain.BotType;
 import com.tomirapaccioni.botplatform.botcatalog.domain.BotVersion;
 import com.tomirapaccioni.botplatform.botcatalog.domain.BotVersionStatus;
+import com.tomirapaccioni.botplatform.botcatalog.application.port.PlatformEventPublisher;
 import com.tomirapaccioni.botplatform.botcatalog.infrastructure.integration.AuditClient;
 import com.tomirapaccioni.botplatform.botcatalog.infrastructure.integration.OrganizationClient;
 import com.tomirapaccioni.botplatform.botcatalog.infrastructure.integration.SubscriptionClient;
@@ -14,8 +15,14 @@ import com.tomirapaccioni.botplatform.botcatalog.infrastructure.persistence.BotV
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.tomirapaccioni.botplatform.events.EventPayloadKeys;
+import com.tomirapaccioni.botplatform.events.EventType;
+import org.springframework.beans.factory.annotation.Value;
+
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -32,6 +39,10 @@ public class BotCatalogApplicationService {
     private final OrganizationClient organizationClient;
     private final WebhookClient webhookClient;
     private final PermissionService permissionService;
+    private final PlatformEventPublisher platformEventPublisher;
+
+    @Value("${app.events.rabbitmq.enabled:false}")
+    private boolean eventsRabbitmqEnabled;
 
     public Optional<Bot> getBotById(String botId) {
         try {
@@ -102,7 +113,7 @@ public class BotCatalogApplicationService {
         }
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     public Bot createBotForUser(Long userId, String botId, String name, BotType type,
                                 String description, Boolean active, BotConfig config, Long organizationId) {
         validateCreateBotRequest(userId, botId, organizationId);
@@ -122,7 +133,7 @@ public class BotCatalogApplicationService {
         if (organizationId != null && (!organizationClient.isConfigured() || !organizationClient.hasRoleAtLeast(organizationId, userId, "MEMBER"))) {
             throw new SecurityException("No tienes permiso para crear bots en esta organización");
         }
-        int currentCount = getBotsByUserId(userId, null).size();
+        int currentCount = Math.toIntExact(botRepository.countByUserId(userId));
         if (!subscriptionClient.canCreateBot(userId, currentCount)) {
             throw new IllegalStateException(
                     "Has alcanzado el límite de bots de tu plan. Actualizá tu suscripción para crear más bots.");
@@ -197,7 +208,14 @@ public class BotCatalogApplicationService {
         bot.setPublishedVersionId(version.getId());
         botRepository.save(bot);
         log.info("Bot published: botId={} version={}", botId, version.getVersionNumber());
-        webhookClient.dispatch(userId, "bot_published", Map.of("botId", botId, "versionNumber", version.getVersionNumber()));
+        Map<String, Object> payload = new HashMap<>();
+        payload.put(EventPayloadKeys.BOT_ID, botId);
+        payload.put(EventPayloadKeys.VERSION_ID, version.getId());
+        payload.put("versionNumber", version.getVersionNumber());
+        if (!eventsRabbitmqEnabled) {
+            webhookClient.dispatch(userId, "bot_published", payload);
+        }
+        platformEventPublisher.publish(EventType.BOT_PUBLISHED, userId, payload);
         return Optional.of(version);
     }
 

@@ -50,7 +50,7 @@ class SuperAdminAuthGlobalFilterTest {
     @Test
     void filter_whenPathAdminAndNoAuth_returns401() {
         ServerWebExchange exchange = MockServerWebExchange.from(
-                MockServerHttpRequest.get("/api/admin/overview"));
+                MockServerHttpRequest.get("/api/v1/admin/overview"));
         GatewayFilterChain chain = mock(GatewayFilterChain.class);
 
         filter.filter(exchange, chain).block();
@@ -61,7 +61,7 @@ class SuperAdminAuthGlobalFilterTest {
     @Test
     void filter_whenPathAdminAndInvalidToken_returns403() {
         ServerWebExchange exchange = MockServerWebExchange.from(
-                MockServerHttpRequest.get("/api/admin/health")
+                MockServerHttpRequest.get("/api/v1/admin/health")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer invalid-token"));
         GatewayFilterChain chain = mock(GatewayFilterChain.class);
 
@@ -74,7 +74,7 @@ class SuperAdminAuthGlobalFilterTest {
     void filter_whenPathAdminAndValidSuperAdminToken_continuesChain() {
         String token = createSuperAdminToken();
         ServerWebExchange exchange = MockServerWebExchange.from(
-                MockServerHttpRequest.get("/api/admin/health")
+                MockServerHttpRequest.get("/api/v1/admin/health")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
         GatewayFilterChain chain = mock(GatewayFilterChain.class);
         when(chain.filter(any(ServerWebExchange.class))).thenReturn(Mono.empty());

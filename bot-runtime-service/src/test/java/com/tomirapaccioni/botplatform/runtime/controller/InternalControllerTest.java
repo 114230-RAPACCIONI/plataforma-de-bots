@@ -33,6 +33,9 @@ class InternalControllerTest {
     @MockitoBean
     private SecurityContextProvider securityContextProvider;
 
+    @MockitoBean
+    private com.tomirapaccioni.botplatform.runtime.application.port.PlatformEventPublisher platformEventPublisher;
+
     @Test
     @DisplayName("GET /api/internal/conversations sin userId retorna 401")
     void getConversations_sinUserId_retorna401() throws Exception {

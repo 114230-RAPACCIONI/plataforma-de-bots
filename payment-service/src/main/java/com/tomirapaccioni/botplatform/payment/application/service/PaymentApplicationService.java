@@ -1,5 +1,6 @@
 package com.tomirapaccioni.botplatform.payment.application.service;
 
+import com.tomirapaccioni.botplatform.payment.application.dto.MercadoPagoWebhookPayload;
 import com.tomirapaccioni.botplatform.payment.application.dto.CreatePreferenceResult;
 import com.tomirapaccioni.botplatform.payment.application.dto.TransactionDTO;
 import com.tomirapaccioni.botplatform.contracts.SubscriptionPlan;
@@ -8,12 +9,12 @@ import com.tomirapaccioni.botplatform.payment.infrastructure.mercadopago.Mercado
 import com.tomirapaccioni.botplatform.payment.infrastructure.mercadopago.MercadoPagoWebhookValidator;
 import com.tomirapaccioni.botplatform.payment.application.port.PlatformEventPublisher;
 import com.tomirapaccioni.botplatform.payment.infrastructure.mercadopago.PaymentMetadataUtils;
-import com.tomirapaccioni.botplatform.payment.infrastructure.mercadopago.WebhookPayloadParser;
 import com.tomirapaccioni.botplatform.payment.infrastructure.subscription.SubscriptionClient;
 import com.tomirapaccioni.botplatform.events.EventPayloadKeys;
 import com.tomirapaccioni.botplatform.events.EventType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
@@ -28,6 +29,9 @@ public class PaymentApplicationService {
     private final IdentityClient identityClient;
     private final SubscriptionClient subscriptionClient;
     private final PlatformEventPublisher platformEventPublisher;
+
+    @Value("${app.events.rabbitmq.enabled:false}")
+    private boolean eventsRabbitmqEnabled;
 
     public CreatePreferenceResult createPreference(Long userId, SubscriptionPlan plan, String backUrl, String bearerToken) {
         if (plan == SubscriptionPlan.FREE) {
@@ -48,18 +52,24 @@ public class PaymentApplicationService {
     }
 
     public Map<String, String> processWebhook(Map<String, Object> payload, String xSignature, String xRequestId) {
-        String dataId = WebhookPayloadParser.extractDataId(payload);
+        var parsed = MercadoPagoWebhookPayload.fromMap(payload);
+        if (parsed.isEmpty()) {
+            log.warn("Webhook rechazado: payload inválido (falta type o data.id)");
+            return Map.of("status", "error", "message", "Invalid webhook payload");
+        }
+        MercadoPagoWebhookPayload wp = parsed.get();
+        String dataId = wp.getData().getId();
         if (!webhookValidator.validate(xSignature, xRequestId, dataId)) {
             log.warn("Webhook rechazado: firma inválida");
             return Map.of("status", "error", "message", "Invalid webhook signature");
         }
-        String type = WebhookPayloadParser.extractType(payload);
+        String type = wp.getType();
         String id = dataId;
         log.info("Webhook: type={}, id={}", type, id);
 
-        if ("subscription_preapproval".equals(type) && id != null) {
+        if ("subscription_preapproval".equals(type)) {
             processSubscriptionNotification(id);
-        } else if ("payment".equals(type) && id != null) {
+        } else if ("payment".equals(type)) {
             TransactionDTO tx = mercadoPagoClient.getPaymentStatus(id);
             if (tx != null) {
                 processPaymentNotification(tx);
@@ -111,7 +121,9 @@ public class PaymentApplicationService {
             if (parts.length != 2) return;
             Long userId = Long.parseLong(parts[0].replace("user_", ""));
             SubscriptionPlan plan = SubscriptionPlan.valueOf(parts[1]);
-            subscriptionClient.onPaymentApproved(userId, plan, preapprovalId);
+            if (!eventsRabbitmqEnabled) {
+                subscriptionClient.onPaymentApproved(userId, plan, preapprovalId);
+            }
             platformEventPublisher.publish(EventType.PAYMENT_APPROVED, userId, Map.of(
                     EventPayloadKeys.PLAN, plan.name(),
                     EventPayloadKeys.EXTERNAL_PAYMENT_ID, preapprovalId));
@@ -133,12 +145,16 @@ public class PaymentApplicationService {
             return;
         }
         if ("COMPLETED".equals(transaction.getStatus())) {
-            subscriptionClient.onPaymentApproved(userId, plan, transaction.getTransactionId());
+            if (!eventsRabbitmqEnabled) {
+                subscriptionClient.onPaymentApproved(userId, plan, transaction.getTransactionId());
+            }
             platformEventPublisher.publish(EventType.PAYMENT_APPROVED, userId, Map.of(
                     EventPayloadKeys.PLAN, plan.name(),
                     EventPayloadKeys.EXTERNAL_PAYMENT_ID, transaction.getTransactionId()));
         } else if ("FAILED".equals(transaction.getStatus()) || "REJECTED".equals(transaction.getStatus()) || "CANCELLED".equals(transaction.getStatus())) {
-            subscriptionClient.onPaymentFailed(userId, transaction.getTransactionId());
+            if (!eventsRabbitmqEnabled) {
+                subscriptionClient.onPaymentFailed(userId, transaction.getTransactionId());
+            }
             platformEventPublisher.publish(EventType.PAYMENT_FAILED, userId, Map.of(
                     EventPayloadKeys.EXTERNAL_PAYMENT_ID, transaction.getTransactionId()));
         }

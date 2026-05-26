@@ -18,6 +18,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,24 +47,39 @@ public class WebhookDeliveryService {
     private final CrmClient crmClient;
     private final IntegrationConfigService integrationConfigService;
 
+    private static final String PAYLOAD_KEY_EVENT_ID = "_eventId";
+
     /**
      * Dispara un evento: crea entregas PENDING para cada endpoint suscrito. No bloquea; las envía el scheduler.
+     * Si el payload contiene _eventId, no se crea entrega duplicada para el mismo endpoint (idempotencia por evento).
      */
     @Transactional
     public void dispatchEvent(Long userId, WebhookEventType eventType, Map<String, Object> payload) {
         if (userId == null || eventType == null || payload == null) return;
-        Map<String, Object> enrichedPayload = enrichPayloadWithCrm(userId, eventType, payload);
+        String eventId = payload.get(PAYLOAD_KEY_EVENT_ID) != null ? payload.get(PAYLOAD_KEY_EVENT_ID).toString() : null;
+        Map<String, Object> payloadForCustomer = new HashMap<>(payload);
+        payloadForCustomer.remove(PAYLOAD_KEY_EVENT_ID);
+        Map<String, Object> enrichedPayload = enrichPayloadWithCrm(userId, eventType, payloadForCustomer);
         List<WebhookEndpoint> endpoints = endpointService.findActiveByUserIdAndEvent(userId, eventType);
         String payloadJson = jsonPayload(eventType, enrichedPayload);
         for (WebhookEndpoint ep : endpoints) {
+            if (eventId != null && !eventId.isBlank() && deliveryRepository.existsByEndpointIdAndEventId(ep.getId(), eventId)) {
+                log.trace("Idempotencia: entrega ya existe para eventId={} endpointId={}", eventId, ep.getId());
+                continue;
+            }
             WebhookDelivery delivery = WebhookDelivery.builder()
                     .endpointId(ep.getId())
+                    .eventId(eventId)
                     .eventType(eventType)
                     .payload(payloadJson)
                     .status(DeliveryStatus.PENDING)
                     .retryCount(0)
                     .build();
-            deliveryRepository.save(delivery);
+            try {
+                deliveryRepository.save(delivery);
+            } catch (DataIntegrityViolationException e) {
+                log.trace("Idempotencia (concurrencia): entrega ya existe para eventId={} endpointId={}", eventId, ep.getId());
+            }
         }
         List<IntegrationConfig> zapierConfigs = integrationConfigService.findActiveByUserIdAndEvent(userId, "ZAPIER", eventType);
         for (IntegrationConfig ic : zapierConfigs) {

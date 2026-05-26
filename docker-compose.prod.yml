@@ -1,0 +1,206 @@
+# Override para PRODUCCION.
+# Uso (sin Postgres): docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# Uso (con Postgres): docker compose -f docker-compose.yml -f docker-compose.postgres.yml -f docker-compose.prod.yml up -d
+#
+# IMPORTANTE: el archivo docker-compose.prod.yml debe ser SIEMPRE el ultimo en la lista
+# para que sus 'ports: !reset []' anulen los puertos expuestos en archivos anteriores.
+#
+# Que hace este override:
+#   1. Activa SPRING_PROFILES_ACTIVE=prod en todos los servicios -> ddl-auto=validate,
+#      h2 console off, JWT/INTERNAL_KEY validados al boot.
+#   2. Cierra todos los puertos al host EXCEPTO el gateway (8080). Los microservicios
+#      solo son alcanzables a traves del gateway (defense in depth: zero attack surface).
+#   3. restart: unless-stopped en todos los servicios (auto-recovery).
+#   4. mem_limit y cpus razonables (evita que un servicio mate al host).
+#   5. Volumes persistentes para Redis y RabbitMQ (no perder datos en restart).
+#
+# Pre-requisitos:
+#   - .env completo con todos los secretos (ver .env).
+#   - JWT_SECRET >=32 chars (validado en boot).
+#   - INTERNAL_KEY >=24 chars (validado en boot).
+#   - CORS_ALLOWED_ORIGINS = solo dominios productivos (NUNCA localhost).
+
+services:
+  # ===========================================================================
+  # GATEWAY: unico servicio expuesto al exterior
+  # ===========================================================================
+  api-gateway:
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+    restart: unless-stopped
+    mem_limit: 768m
+    cpus: 1.0
+
+  # ===========================================================================
+  # Redis (rate limiting) - persistente
+  # ===========================================================================
+  redis:
+    restart: unless-stopped
+    mem_limit: 256m
+    volumes:
+      - redis-data:/data
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "200mb", "--maxmemory-policy", "allkeys-lru"]
+    ports: !reset []
+
+  # ===========================================================================
+  # RabbitMQ - persistente
+  # ===========================================================================
+  rabbitmq:
+    restart: unless-stopped
+    mem_limit: 512m
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    ports: !reset []
+
+  # ===========================================================================
+  # Microservicios - NO expuestos al host (solo accesibles via gateway)
+  # ===========================================================================
+  identity-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+    restart: unless-stopped
+    mem_limit: 768m
+    cpus: 1.0
+    ports: !reset []
+
+  notification-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.5
+    ports: !reset []
+
+  api-key-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.5
+    ports: !reset []
+
+  bot-catalog-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+    restart: unless-stopped
+    mem_limit: 768m
+    cpus: 1.0
+    ports: !reset []
+
+  subscription-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.5
+    ports: !reset []
+
+  payment-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.5
+    ports: !reset []
+
+  bot-runtime-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+    restart: unless-stopped
+    mem_limit: 1024m
+    cpus: 1.0
+    ports: !reset []
+
+  analytics-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.5
+    ports: !reset []
+
+  webhook-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.5
+    ports: !reset []
+
+  audit-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.5
+    ports: !reset []
+
+  knowledge-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+    restart: unless-stopped
+    mem_limit: 1024m
+    cpus: 1.0
+    ports: !reset []
+
+  crm-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.5
+    ports: !reset []
+
+  automation-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.5
+    ports: !reset []
+
+  admin-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.5
+    ports: !reset []
+
+  channel-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.5
+    ports: !reset []
+
+  # ===========================================================================
+  # Frontend - en prod expone 80 (o detras de reverse proxy en 443/TLS)
+  # En prod, API_BASE_URL = "" (mismo origen) si el frontend y el gateway estan
+  # detras del MISMO reverse proxy (recomendado). Si estan en dominios distintos,
+  # setear FRONTEND_API_BASE_URL en .env con la URL absoluta del gateway.
+  # ===========================================================================
+  frontend:
+    environment:
+      API_BASE_URL: ${FRONTEND_API_BASE_URL:-}
+      AUTH_API_BASE_URL: ${FRONTEND_AUTH_API_BASE_URL:-}
+      API_VERSION_PREFIX: ${FRONTEND_API_VERSION_PREFIX:-/api/v1}
+    restart: unless-stopped
+    mem_limit: 128m
+    cpus: 0.25
+
+  # ===========================================================================
+  # PostgreSQL (solo aplica si tambien se incluye docker-compose.postgres.yml)
+  # ===========================================================================
+  postgres:
+    restart: unless-stopped
+    mem_limit: 1024m
+    cpus: 1.0
+    ports: !reset []
+
+volumes:
+  redis-data:
+    driver: local
+  rabbitmq-data:
+    driver: local

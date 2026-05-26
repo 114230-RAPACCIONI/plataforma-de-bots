@@ -157,7 +157,7 @@ class UserBotControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"id\":\"b1\",\"name\":\"Bot\",\"type\":\"GENERAL\",\"organizationId\":10}"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("No tienes permiso"));
+                .andExpect(jsonPath("$.detail").value("No tienes permiso"));
     }
 
     @Test
@@ -171,7 +171,7 @@ class UserBotControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Updated\"}"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("No tienes permiso para realizar esta acción en este bot"));
+                .andExpect(jsonPath("$.detail").value("No tienes permiso para realizar esta acción en este bot"));
     }
 
     @Test
@@ -197,7 +197,7 @@ class UserBotControllerTest {
 
         mockMvc.perform(delete("/api/user/bots/" + BOT_ID))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("No tienes permiso para realizar esta acción en este bot"));
+                .andExpect(jsonPath("$.detail").value("No tienes permiso para realizar esta acción en este bot"));
     }
 
     @Test

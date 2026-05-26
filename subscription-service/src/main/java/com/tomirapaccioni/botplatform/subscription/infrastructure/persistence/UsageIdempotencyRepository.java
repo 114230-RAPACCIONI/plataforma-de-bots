@@ -10,4 +10,6 @@ public interface UsageIdempotencyRepository extends JpaRepository<UsageIdempoten
     Optional<UsageIdempotencyRecord> findByIdempotencyKey(String idempotencyKey);
 
     boolean existsByIdempotencyKey(String idempotencyKey);
+
+    boolean existsByUserIdAndIdempotencyKey(Long userId, String idempotencyKey);
 }

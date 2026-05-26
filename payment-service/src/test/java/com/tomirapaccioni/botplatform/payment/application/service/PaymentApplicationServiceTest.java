@@ -98,6 +98,15 @@ class PaymentApplicationServiceTest {
     }
 
     @Test
+    void processWebhook_invalidPayloadMissingType_returnsError() {
+        Map<String, Object> payload = Map.of("data", Map.of("id", "123"));
+        Map<String, String> result = service.processWebhook(payload, "sig", "req-id");
+        assertThat(result.get("status")).isEqualTo("error");
+        assertThat(result.get("message")).isEqualTo("Invalid webhook payload");
+        verifyNoInteractions(webhookValidator, mercadoPagoClient, subscriptionClient);
+    }
+
+    @Test
     void processWebhook_invalidSignature_returnsError() {
         when(webhookValidator.validate(any(), any(), any())).thenReturn(false);
         Map<String, Object> payload = Map.of("type", "payment", "data", Map.of("id", "123"));
@@ -175,14 +184,13 @@ class PaymentApplicationServiceTest {
     }
 
     @Test
-    void processWebhook_paymentNullDataId_returnsOkWithoutProcessing() {
-        when(webhookValidator.validate(any(), any(), any())).thenReturn(true);
-
+    void processWebhook_paymentNullDataId_returnsErrorInvalidPayload() {
         Map<String, Object> payload = Map.of("type", "payment", "data", Map.of());
         Map<String, String> result = service.processWebhook(payload, "sig", "req-id");
 
-        assertThat(result.get("status")).isEqualTo("ok");
-        verifyNoInteractions(mercadoPagoClient, subscriptionClient);
+        assertThat(result.get("status")).isEqualTo("error");
+        assertThat(result.get("message")).isEqualTo("Invalid webhook payload");
+        verifyNoInteractions(webhookValidator, mercadoPagoClient, subscriptionClient);
     }
 
     @Test

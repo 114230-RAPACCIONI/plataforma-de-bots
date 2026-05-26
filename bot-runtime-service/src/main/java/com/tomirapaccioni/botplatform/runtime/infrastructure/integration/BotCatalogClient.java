@@ -1,11 +1,13 @@
 package com.tomirapaccioni.botplatform.runtime.infrastructure.integration;
 
+import com.github.benmanes.caffeine.cache.Cache;
 import com.tomirapaccioni.botplatform.runtime.domain.bot.Bot;
 import com.tomirapaccioni.botplatform.runtime.domain.bot.BotConfig;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.*;
@@ -25,6 +27,9 @@ public class BotCatalogClient {
 
     private final RestTemplate restTemplate;
     private final CircuitBreakerRegistry circuitBreakerRegistry;
+
+    @Autowired(required = false)
+    private Cache<String, Optional<Bot>> botCache;
 
     @Value("${app.bot-catalog.url:}")
     private String botCatalogUrl;
@@ -48,9 +53,13 @@ public class BotCatalogClient {
 
     public Optional<Bot> getBotById(String botId) {
         if (!isConfigured() || botId == null) return Optional.empty();
+        if (botCache != null) {
+            Optional<Bot> cached = botCache.getIfPresent(botId);
+            if (cached != null) return cached;
+        }
         CircuitBreaker cb = circuitBreakerRegistry.circuitBreaker(CIRCUIT_BREAKER_NAME);
         try {
-            return cb.executeSupplier(() -> {
+            Optional<Bot> result = cb.executeSupplier(() -> {
                 ResponseEntity<Bot> r = restTemplate.exchange(
                         base() + "/api/internal/bots/" + botId,
                         HttpMethod.GET,
@@ -59,6 +68,8 @@ public class BotCatalogClient {
                 return (r.getStatusCode().is2xxSuccessful() && r.getBody() != null)
                         ? Optional.of(r.getBody()) : Optional.<Bot>empty();
             });
+            if (botCache != null) botCache.put(botId, result);
+            return result;
         } catch (Exception e) {
             log.debug("Error getBotById (or circuit open): {}", e.getMessage());
             return Optional.empty();

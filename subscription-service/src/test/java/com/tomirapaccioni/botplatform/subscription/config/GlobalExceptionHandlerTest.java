@@ -4,74 +4,64 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
-
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/**
- * Given/When/Then tests for GlobalExceptionHandler.
- * Ensures standard error body: code, message, timestamp, path, error (backward compatibility).
- */
+/** RFC 7807 Problem Details: type, title, status, detail, instance, correlationId. */
 @DisplayName("GlobalExceptionHandler")
 class GlobalExceptionHandlerTest {
 
     private final GlobalExceptionHandler handler = new GlobalExceptionHandler();
 
-    @Test
-    @DisplayName("Given IllegalArgumentException When handleBadRequest Then response has code, message, timestamp, path, error")
-    void handleBadRequest_returnsStandardErrorBody() {
-        HttpServletRequest request = mock(HttpServletRequest.class);
-        when(request.getRequestURI()).thenReturn("/api/subscriptions/current");
+    private static HttpServletRequest mockRequest(String path) {
+        HttpServletRequest req = mock(HttpServletRequest.class);
+        when(req.getRequestURI()).thenReturn(path);
+        return req;
+    }
 
-        ResponseEntity<Map<String, Object>> response = handler.handleBadRequest(
-                new IllegalArgumentException("Invalid plan"), request);
+    @Test
+    @DisplayName("Given IllegalArgumentException When handleBadRequest Then ProblemDetail with status 400 and detail")
+    void handleBadRequest_returnsProblemDetail() {
+        ResponseEntity<ProblemDetail> response = handler.handleBadRequest(
+                new IllegalArgumentException("Invalid plan"), mockRequest("/api/subscriptions/current"));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        Map<String, Object> body = response.getBody();
+        ProblemDetail body = response.getBody();
         assertThat(body).isNotNull();
-        assertThat(body.get("code")).isEqualTo("BAD_REQUEST");
-        assertThat(body.get("message")).isEqualTo("Invalid plan");
-        assertThat(body.get("timestamp")).isNotNull();
-        assertThat(body.get("path")).isEqualTo("/api/subscriptions/current");
-        assertThat(body.get("error")).isEqualTo("BAD_REQUEST");
+        assertThat(body.getStatus()).isEqualTo(400);
+        assertThat(body.getTitle()).isEqualTo("Bad Request");
+        assertThat(body.getDetail()).isEqualTo("Invalid plan");
+        assertThat(body.getInstance()).isNotNull();
+        assertThat(body.getInstance().toString()).isEqualTo("/api/subscriptions/current");
     }
 
     @Test
-    @DisplayName("Given IllegalStateException When handleConflict Then response has code CONFLICT and path")
-    void handleConflict_returnsStandardErrorBody() {
-        HttpServletRequest request = mock(HttpServletRequest.class);
-        when(request.getRequestURI()).thenReturn("/api/subscriptions/cancel");
-
-        ResponseEntity<Map<String, Object>> response = handler.handleConflict(
-                new IllegalStateException("Already cancelled"), request);
+    @DisplayName("Given IllegalStateException When handleConflict Then ProblemDetail with status 409")
+    void handleConflict_returnsProblemDetail() {
+        ResponseEntity<ProblemDetail> response = handler.handleConflict(
+                new IllegalStateException("Already cancelled"), mockRequest("/api/subscriptions/cancel"));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        Map<String, Object> body = response.getBody();
+        ProblemDetail body = response.getBody();
         assertThat(body).isNotNull();
-        assertThat(body.get("code")).isEqualTo("CONFLICT");
-        assertThat(body.get("path")).isEqualTo("/api/subscriptions/cancel");
-        assertThat(body.get("error")).isEqualTo("CONFLICT");
+        assertThat(body.getStatus()).isEqualTo(409);
+        assertThat(body.getInstance().toString()).isEqualTo("/api/subscriptions/cancel");
     }
 
     @Test
-    @DisplayName("Given Exception When handleGeneric Then response has code INTERNAL_ERROR and path")
-    void handleGeneric_returnsStandardErrorBody() {
-        HttpServletRequest request = mock(HttpServletRequest.class);
-        when(request.getRequestURI()).thenReturn("/api/subscriptions/usage");
-
-        ResponseEntity<Map<String, Object>> response = handler.handleGeneric(
-                new RuntimeException("Unexpected"), request);
+    @DisplayName("Given Exception When handleGeneric Then ProblemDetail with status 500")
+    void handleGeneric_returnsProblemDetail() {
+        ResponseEntity<ProblemDetail> response = handler.handleGeneric(
+                new RuntimeException("Unexpected"), mockRequest("/api/subscriptions/usage"));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
-        Map<String, Object> body = response.getBody();
+        ProblemDetail body = response.getBody();
         assertThat(body).isNotNull();
-        assertThat(body.get("code")).isEqualTo("INTERNAL_ERROR");
-        assertThat(body.get("message")).isEqualTo("Error interno del servidor");
-        assertThat(body.get("path")).isEqualTo("/api/subscriptions/usage");
-        assertThat(body.get("error")).isEqualTo("INTERNAL_ERROR");
+        assertThat(body.getStatus()).isEqualTo(500);
+        assertThat(body.getDetail()).isEqualTo("Error interno del servidor");
     }
 }

@@ -2,49 +2,44 @@ package com.tomirapaccioni.botplatform.subscription.config;
 
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import java.time.Instant;
-import java.util.Map;
-
-/**
- * Standard error responses: code, message, timestamp, path, and error (for backward compatibility).
- * Aligns with ERROR_HANDLING.md and PLATFORM_ANALYSIS_AND_DEVELOPER_DOCUMENTATION.md.
- */
+/** RFC 7807 Problem Details: application/problem+json con type, title, status, detail, instance, correlationId. */
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<Map<String, Object>> handleBadRequest(IllegalArgumentException e, HttpServletRequest request) {
+    public ResponseEntity<ProblemDetail> handleBadRequest(IllegalArgumentException e, HttpServletRequest request) {
         log.warn("Bad request: {}", e.getMessage());
-        return ResponseEntity.badRequest().body(standardErrorBody("BAD_REQUEST", e.getMessage(), request));
+        return ResponseEntity.badRequest().body(problem(HttpStatus.BAD_REQUEST, "Bad Request", e.getMessage(), request));
     }
 
     @ExceptionHandler(IllegalStateException.class)
-    public ResponseEntity<Map<String, Object>> handleConflict(IllegalStateException e, HttpServletRequest request) {
+    public ResponseEntity<ProblemDetail> handleConflict(IllegalStateException e, HttpServletRequest request) {
         log.warn("Conflict: {}", e.getMessage());
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(standardErrorBody("CONFLICT", e.getMessage(), request));
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(problem(HttpStatus.CONFLICT, "Conflict", e.getMessage(), request));
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<Map<String, Object>> handleGeneric(Exception e, HttpServletRequest request) {
+    public ResponseEntity<ProblemDetail> handleGeneric(Exception e, HttpServletRequest request) {
         log.error("Unhandled error", e);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(standardErrorBody("INTERNAL_ERROR", "Error interno del servidor", request));
+                .body(problem(HttpStatus.INTERNAL_SERVER_ERROR, "Error interno del servidor", "Error interno del servidor", request));
     }
 
-    private static Map<String, Object> standardErrorBody(String code, String message, HttpServletRequest request) {
-        String path = request != null ? request.getRequestURI() : "";
-        return Map.of(
-                "code", code != null ? code : "ERROR",
-                "message", message != null ? message : "",
-                "timestamp", Instant.now().toString(),
-                "path", path != null ? path : "",
-                "error", code != null ? code : "ERROR"
-        );
+    private static ProblemDetail problem(HttpStatus status, String title, String detail, HttpServletRequest request) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(status, detail != null ? detail : "");
+        pd.setTitle(title);
+        pd.setType(java.net.URI.create("about:blank"));
+        if (request != null) pd.setInstance(java.net.URI.create(request.getRequestURI()));
+        String correlationId = MDC.get("correlationId");
+        if (correlationId != null) pd.setProperty("correlationId", correlationId);
+        return pd;
     }
 }

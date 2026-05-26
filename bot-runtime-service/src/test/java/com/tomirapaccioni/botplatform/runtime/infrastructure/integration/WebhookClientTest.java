@@ -1,5 +1,6 @@
 package com.tomirapaccioni.botplatform.runtime.infrastructure.integration;
 
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -29,7 +30,8 @@ class WebhookClientTest {
 
     @BeforeEach
     void setUp() {
-        client = new WebhookClient(restTemplate);
+        CircuitBreakerRegistry registry = CircuitBreakerRegistry.ofDefaults();
+        client = new WebhookClient(restTemplate, registry);
         ReflectionTestUtils.setField(client, "webhookUrl", "http://localhost:8089");
         ReflectionTestUtils.setField(client, "internalKey", "test-key");
     }

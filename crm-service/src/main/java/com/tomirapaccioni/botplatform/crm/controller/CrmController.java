@@ -4,6 +4,7 @@ import com.tomirapaccioni.botplatform.crm.application.dto.ContactConversationRes
 import com.tomirapaccioni.botplatform.crm.application.dto.ContactResponse;
 import com.tomirapaccioni.botplatform.crm.application.dto.CreateLeadRequest;
 import com.tomirapaccioni.botplatform.crm.application.dto.LeadResponse;
+import com.tomirapaccioni.botplatform.crm.application.dto.UpdateContactRequest;
 import com.tomirapaccioni.botplatform.crm.application.dto.UpdateLeadRequest;
 import com.tomirapaccioni.botplatform.crm.application.service.ContactApplicationService;
 import com.tomirapaccioni.botplatform.crm.application.service.LeadApplicationService;
@@ -51,6 +52,18 @@ public class CrmController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "No autorizado"));
         }
         return contactApplicationService.getContactByIdForUser(id, userId)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    @PatchMapping("/contacts/{id}")
+    public ResponseEntity<?> updateContact(@PathVariable Long id, @RequestBody(required = false) UpdateContactRequest request) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        if (userId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "No autorizado"));
+        }
+        if (request == null) request = new UpdateContactRequest();
+        return contactApplicationService.updateContact(id, userId, request)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }

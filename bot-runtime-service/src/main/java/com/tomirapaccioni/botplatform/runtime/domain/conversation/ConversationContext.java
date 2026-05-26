@@ -17,7 +17,8 @@ import java.util.Map;
 @Table(name = "conversation_context", indexes = {
     @Index(name = "idx_context_session_id", columnList = "session_id", unique = true),
     @Index(name = "idx_context_user_id", columnList = "user_id"),
-    @Index(name = "idx_context_last_activity", columnList = "last_activity")
+    @Index(name = "idx_context_last_activity", columnList = "last_activity"),
+    @Index(name = "idx_context_closed_at", columnList = "closed_at")
 })
 @Data
 @Builder
@@ -56,6 +57,22 @@ public class ConversationContext {
 
     @Column(name = "state", length = 50)
     private String state;
+
+    /**
+     * BLOQUE 8 - tracking de cierre.
+     * NULL = conversacion activa. NOT NULL = conversacion cerrada.
+     * Se setea por inactividad (ConversationCleanupScheduler) o por
+     * cierre explicito (intent "goodbye", operador humano, etc).
+     */
+    @Column(name = "closed_at")
+    private LocalDateTime closedAt;
+
+    /**
+     * Razon del cierre: INACTIVITY | EXPLICIT | OPERATOR | INTENT_GOODBYE.
+     * NULL si la conversacion sigue activa.
+     */
+    @Column(name = "close_reason", length = 50)
+    private String closeReason;
 
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

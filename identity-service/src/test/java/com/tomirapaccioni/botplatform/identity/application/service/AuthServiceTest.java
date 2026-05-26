@@ -46,6 +46,8 @@ class AuthServiceTest {
     private PasswordEncoder passwordEncoder;
     @Mock
     private AuditClient auditClient;
+    @Mock
+    private com.tomirapaccioni.botplatform.identity.application.service.RefreshTokenService refreshTokenService;
 
     @InjectMocks
     private AuthServiceImpl authService;
@@ -323,6 +325,7 @@ class AuthServiceTest {
         when(tokenProvider.extractUserId(REFRESH_TOKEN)).thenReturn(USER_ID);
         when(userService.findById(USER_ID)).thenReturn(Optional.of(user));
         when(tokenProvider.validateRefreshToken(REFRESH_TOKEN, EMAIL)).thenReturn(true);
+        when(refreshTokenService.isValid(REFRESH_TOKEN)).thenReturn(true);
         when(tokenProvider.generateToken(eq(USER_ID), eq(EMAIL), anyBoolean())).thenReturn("new-token");
         when(tokenProvider.generateRefreshToken(USER_ID, EMAIL)).thenReturn("new-refresh");
 
@@ -330,6 +333,7 @@ class AuthServiceTest {
 
         assertThat(response.getToken()).isEqualTo("new-token");
         assertThat(response.getRefreshToken()).isEqualTo("new-refresh");
+        verify(refreshTokenService).rotate(USER_ID, REFRESH_TOKEN, "new-refresh");
     }
 
     @Test

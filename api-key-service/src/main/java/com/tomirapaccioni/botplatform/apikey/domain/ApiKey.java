@@ -11,7 +11,8 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "api_keys", indexes = {
     @Index(name = "idx_apikey_user_id", columnList = "user_id"),
-    @Index(name = "idx_apikey_key_hash", columnList = "key_hash", unique = true)
+    @Index(name = "idx_apikey_key_hash", columnList = "key_hash", unique = true),
+    @Index(name = "idx_apikey_key_prefix", columnList = "key_prefix")
 })
 @Data
 @Builder
@@ -31,6 +32,14 @@ public class ApiKey {
 
     @Column(name = "bot_id", length = 100)
     private String botId;
+
+    /**
+     * Prefijo searchable de la API key (8 caracteres hex). Indexado para evitar
+     * O(N) findAll() + BCrypt loop en validacion. Nullable para compatibilidad
+     * con keys antiguas que no tenian prefix.
+     */
+    @Column(name = "key_prefix", length = 16)
+    private String keyPrefix;
 
     @Column(name = "key_hash", nullable = false, unique = true, length = 255)
     private String keyHash;

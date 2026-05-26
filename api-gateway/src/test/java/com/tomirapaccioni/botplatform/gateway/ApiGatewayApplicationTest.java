@@ -18,7 +18,8 @@ class ApiGatewayApplicationTest {
         SpringApplication app = new SpringApplication(ApiGatewayApplication.class);
         app.setDefaultProperties(Map.of(
                 "server.port", "0",
-                "app.rate-limit.use-redis", "false"
+                "app.rate-limit.use-redis", "false",
+                "app.jwt.secret", "testJwtSecretWithEnoughEntropyToBeValidForHs256ButOnlyForUnitTests"
         ));
         try (ConfigurableApplicationContext ctx = app.run()) {
             assertThat(ctx).isNotNull();

@@ -23,6 +23,9 @@ import java.util.UUID;
 public class ApiKeyApplicationService {
 
     private static final String API_KEY_PREFIX = "bp_";
+    /** Longitud del segmento searchable que va antes del hash secreto. */
+    private static final int KEY_PREFIX_HEX_LENGTH = 8;
+
     private final ApiKeyRepository apiKeyRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuditClient auditClient;
@@ -31,10 +34,14 @@ public class ApiKeyApplicationService {
     @Transactional
     public CreateApiKeyResponseDTO createApiKey(Long userId, String botId, String name, Long organizationId) {
         validateCreateApiKeyRequest(name, userId, organizationId);
-        String rawApiKey = generateRawApiKey();
+        String[] parts = generateRawApiKey();
+        String rawApiKey = parts[0];
+        String keyPrefix = parts[1];
         String keyHash = passwordEncoder.encode(rawApiKey);
         while (apiKeyRepository.existsByKeyHash(keyHash)) {
-            rawApiKey = generateRawApiKey();
+            parts = generateRawApiKey();
+            rawApiKey = parts[0];
+            keyPrefix = parts[1];
             keyHash = passwordEncoder.encode(rawApiKey);
         }
         ApiKey apiKey = ApiKey.builder()
@@ -42,6 +49,7 @@ public class ApiKeyApplicationService {
                 .organizationId(organizationId)
                 .botId(botId)
                 .name(name)
+                .keyPrefix(keyPrefix)
                 .keyHash(keyHash)
                 .active(true)
                 .build();
@@ -60,15 +68,51 @@ public class ApiKeyApplicationService {
             throw new SecurityException("No tienes permiso para crear API keys en esta organización");
     }
 
-    private String generateRawApiKey() {
-        return API_KEY_PREFIX + UUID.randomUUID().toString().replace("-", "");
+    /**
+     * Genera una API key con el formato {@code bp_<8-hex-prefix>_<rest>}.
+     * Devuelve [rawKey, prefix].
+     */
+    private String[] generateRawApiKey() {
+        String body = UUID.randomUUID().toString().replace("-", "");
+        String prefix = body.substring(0, KEY_PREFIX_HEX_LENGTH);
+        String rawKey = API_KEY_PREFIX + prefix + "_" + body.substring(KEY_PREFIX_HEX_LENGTH);
+        return new String[] { rawKey, prefix };
     }
 
+    /**
+     * Extrae el prefix searchable de una raw key. Retorna null si la key
+     * no respeta el formato nuevo (key legacy sin prefix).
+     */
+    private String extractKeyPrefix(String rawKey) {
+        if (rawKey == null || !rawKey.startsWith(API_KEY_PREFIX)) return null;
+        String afterPrefix = rawKey.substring(API_KEY_PREFIX.length());
+        int sep = afterPrefix.indexOf('_');
+        if (sep != KEY_PREFIX_HEX_LENGTH) return null;
+        return afterPrefix.substring(0, sep);
+    }
+
+    /**
+     * Valida una API key.
+     * <p>
+     * Implementacion segura contra DoS: lookup O(1) por {@code key_prefix} indexado,
+     * luego un unico {@code BCrypt.matches}. Si la key no tiene formato nuevo,
+     * fallback al modo legacy (compatibilidad con keys creadas antes del refactor).
+     */
     public Optional<ValidateApiKeyResponseDTO> validateApiKey(String rawKey) {
         if (rawKey == null || rawKey.isBlank()) return Optional.empty();
-        List<ApiKey> all = apiKeyRepository.findAll();
-        for (ApiKey key : all) {
-            if (passwordEncoder.matches(rawKey, key.getKeyHash()) && key.isValid()) {
+
+        String keyPrefix = extractKeyPrefix(rawKey);
+        List<ApiKey> candidates;
+        if (keyPrefix != null) {
+            candidates = apiKeyRepository.findByKeyPrefix(keyPrefix);
+        } else {
+            // Compatibilidad con API keys creadas antes de este refactor.
+            log.warn("Validacion de API key legacy sin prefix; revisar migracion.");
+            candidates = apiKeyRepository.findByKeyPrefixIsNull();
+        }
+
+        for (ApiKey key : candidates) {
+            if (key.isValid() && passwordEncoder.matches(rawKey, key.getKeyHash())) {
                 updateLastUsed(key);
                 return Optional.of(ValidateApiKeyResponseDTO.builder()
                         .userId(key.getUserId())
@@ -120,7 +164,10 @@ public class ApiKeyApplicationService {
         ApiKey key = getApiKeyById(keyId, userId)
                 .filter(k -> canEditApiKey(k, userId))
                 .orElseThrow(() -> new IllegalArgumentException("API Key no encontrada"));
-        String rawApiKey = generateRawApiKey();
+        String[] parts = generateRawApiKey();
+        String rawApiKey = parts[0];
+        String keyPrefix = parts[1];
+        key.setKeyPrefix(keyPrefix);
         key.setKeyHash(passwordEncoder.encode(rawApiKey));
         key.setActive(true);
         key.setLastUsedAt(null);

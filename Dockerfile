@@ -8,6 +8,9 @@ ARG SERVICE_NAME
 FROM maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /app
 
+# Limitar heap de Maven (varios builds en paralelo agotan la RAM del host)
+ENV MAVEN_OPTS="-Xmx1024m -XX:MaxMetaspaceSize=320m -XX:+UseSerialGC"
+
 ARG SERVICE_NAME
 COPY pom.xml .
 COPY platform-api-contracts ./platform-api-contracts
@@ -29,6 +32,10 @@ COPY crm-service ./crm-service
 COPY automation-service ./automation-service
 COPY admin-service ./admin-service
 COPY channel-service ./channel-service
+COPY e2e-tests ./e2e-tests
+
+# Instalar primero artefactos compartidos para evitar DependencyResolutionException en Docker
+RUN mvn install -pl platform-api-contracts,platform-events,logging-config -am -DskipTests -B -q
 
 # -am = also make (logging-config); -pl = solo este servicio
 RUN mvn install -pl ${SERVICE_NAME} -am -DskipTests -B -q
@@ -38,6 +45,12 @@ FROM eclipse-temurin:17-jre
 RUN apt-get update && apt-get install -y --no-install-recommends wget && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 RUN useradd -m -u 1001 appuser
+
+# Por defecto, no intentes exportar trazas a un collector inexistente (evita spam de logs en Docker local).
+# Si querés trazas, seteá OTEL_TRACES_EXPORTER/OTEL_EXPORTER_OTLP_ENDPOINT via docker-compose/env.
+ENV OTEL_TRACES_EXPORTER=none \
+    OTEL_METRICS_EXPORTER=none \
+    OTEL_LOGS_EXPORTER=none
 
 ARG SERVICE_NAME
 COPY --from=build /app/${SERVICE_NAME}/target/${SERVICE_NAME}-*.jar app.jar

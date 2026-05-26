@@ -1,15 +1,16 @@
 package com.tomirapaccioni.botplatform.runtime.config;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 
 import java.util.List;
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -20,8 +21,14 @@ class GlobalExceptionHandlerTest {
 
     private final GlobalExceptionHandler handler = new GlobalExceptionHandler();
 
+    private static HttpServletRequest mockRequest(String path) {
+        HttpServletRequest req = mock(HttpServletRequest.class);
+        when(req.getRequestURI()).thenReturn(path);
+        return req;
+    }
+
     @Test
-    @DisplayName("handleValidation retorna 400 con mensaje de validación")
+    @DisplayName("handleValidation retorna 400 con ProblemDetail")
     void handleValidation_retorna400() {
         MethodArgumentNotValidException ex = mock(MethodArgumentNotValidException.class);
         BindingResult bindingResult = mock(BindingResult.class);
@@ -29,12 +36,12 @@ class GlobalExceptionHandlerTest {
         when(bindingResult.getFieldErrors()).thenReturn(
                 List.of(new FieldError("request", "message", "no puede estar vacío")));
 
-        ResponseEntity<Map<String, Object>> response = handler.handleValidation(ex);
+        ResponseEntity<ProblemDetail> response = handler.handleValidation(ex, mockRequest("/api/bot/message"));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(response.getBody()).containsKey("error");
-        assertThat(response.getBody().get("error")).isEqualTo("VALIDATION_ERROR");
-        assertThat(response.getBody().get("message").toString()).contains("message");
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().getStatus()).isEqualTo(400);
+        assertThat(response.getBody().getDetail()).contains("message");
     }
 
     @Test
@@ -42,11 +49,12 @@ class GlobalExceptionHandlerTest {
     void handleBadRequest_retorna400() {
         IllegalArgumentException ex = new IllegalArgumentException("Dato inválido");
 
-        ResponseEntity<Map<String, Object>> response = handler.handleBadRequest(ex);
+        ResponseEntity<ProblemDetail> response = handler.handleBadRequest(ex, mockRequest("/api/bot/message"));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(response.getBody().get("error")).isEqualTo("BAD_REQUEST");
-        assertThat(response.getBody().get("message")).isEqualTo("Dato inválido");
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().getTitle()).isEqualTo("Bad Request");
+        assertThat(response.getBody().getDetail()).isEqualTo("Dato inválido");
     }
 
     @Test
@@ -54,10 +62,11 @@ class GlobalExceptionHandlerTest {
     void handleConflict_retorna409() {
         IllegalStateException ex = new IllegalStateException("Estado inválido");
 
-        ResponseEntity<Map<String, Object>> response = handler.handleConflict(ex);
+        ResponseEntity<ProblemDetail> response = handler.handleConflict(ex, mockRequest("/api/bot/message"));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(response.getBody().get("error")).isEqualTo("CONFLICT");
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().getStatus()).isEqualTo(409);
     }
 
     @Test
@@ -65,9 +74,10 @@ class GlobalExceptionHandlerTest {
     void handleGeneric_retorna500() {
         Exception ex = new RuntimeException("Error inesperado");
 
-        ResponseEntity<Map<String, Object>> response = handler.handleGeneric(ex);
+        ResponseEntity<ProblemDetail> response = handler.handleGeneric(ex, mockRequest("/api/bot/message"));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
-        assertThat(response.getBody().get("error")).isEqualTo("INTERNAL_ERROR");
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().getStatus()).isEqualTo(500);
     }
 }

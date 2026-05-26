@@ -171,7 +171,7 @@ class ApiKeyControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Key\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("El nombre de la API Key es requerido"));
+                .andExpect(jsonPath("$.detail").value("El nombre de la API Key es requerido"));
     }
 
     @Test
@@ -185,7 +185,7 @@ class ApiKeyControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Key\",\"organizationId\":10}"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("No tienes permiso"));
+                .andExpect(jsonPath("$.detail").value("No tienes permiso"));
     }
 
     @Test

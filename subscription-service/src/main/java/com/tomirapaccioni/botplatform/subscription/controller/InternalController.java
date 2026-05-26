@@ -72,4 +72,14 @@ public class InternalController {
         }
     }
 
+    @GetMapping("/subscription/rate-limits")
+    public ResponseEntity<?> getRateLimits(
+            @RequestParam Long userId,
+            @RequestHeader(value = "X-Internal-Key", required = false) String key) {
+        if (!internalKeyValidator.isValid(key)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid or missing X-Internal-Key"));
+        }
+        return ResponseEntity.ok(service.getRateLimitsForUser(userId));
+    }
+
 }

@@ -5,6 +5,7 @@ import com.tomirapaccioni.botplatform.identity.domain.UserStatus;
 import com.tomirapaccioni.botplatform.identity.application.exception.UnauthorizedException;
 import com.tomirapaccioni.botplatform.identity.application.port.TokenProvider;
 import com.tomirapaccioni.botplatform.identity.application.service.AuthService;
+import com.tomirapaccioni.botplatform.identity.application.service.RefreshTokenService;
 import com.tomirapaccioni.botplatform.identity.application.service.UserService;
 import com.tomirapaccioni.botplatform.identity.domain.PasswordResetToken;
 import com.tomirapaccioni.botplatform.identity.domain.User;
@@ -39,6 +40,7 @@ public class AuthServiceImpl implements AuthService {
     private final NotificationServiceClient notificationClient;
     private final PasswordEncoder passwordEncoder;
     private final AuditClient auditClient;
+    private final RefreshTokenService refreshTokenService;
 
     @Value("${app.frontend.base-url:http://localhost:4200}")
     private String frontendBaseUrl;
@@ -90,6 +92,7 @@ public class AuthServiceImpl implements AuthService {
         log.info("REGISTER_SUCCESS userId={} email={}", user.getId(), LoggingUtils.maskEmail(user.getEmail()));
         String token = tokenProvider.generateToken(user.getId(), user.getEmail());
         String refreshToken = tokenProvider.generateRefreshToken(user.getId(), user.getEmail());
+        refreshTokenService.issue(user.getId(), refreshToken);
         return AuthResponseDTO.builder().token(token).refreshToken(refreshToken).userId(user.getId()).email(user.getEmail()).name(user.getName()).emailVerified(false).superAdmin(false).verificationToken(user.getVerificationToken()).build();
     }
 
@@ -107,6 +110,7 @@ public class AuthServiceImpl implements AuthService {
         log.info("LOGIN_SUCCESS userId={} email={}", user.getId(), LoggingUtils.maskEmail(user.getEmail()));
         String token = tokenProvider.generateToken(user.getId(), user.getEmail(), user.isSuperAdmin());
         String refreshToken = tokenProvider.generateRefreshToken(user.getId(), user.getEmail());
+        refreshTokenService.issue(user.getId(), refreshToken);
         return AuthResponseDTO.builder().token(token).refreshToken(refreshToken).userId(user.getId()).email(user.getEmail()).name(user.getName()).emailVerified(user.isEmailVerified()).superAdmin(user.isSuperAdmin()).build();
     }
 
@@ -129,6 +133,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
+    @Transactional
     public AuthResponseDTO refreshToken(RefreshTokenRequestDTO request) {
         String refreshToken = request.getRefreshToken();
         String email = tokenProvider.extractEmail(refreshToken);
@@ -140,10 +145,33 @@ public class AuthServiceImpl implements AuthService {
         if (userOpt.isEmpty() || !tokenProvider.validateRefreshToken(refreshToken, userOpt.get().getEmail())) {
             throw new UnauthorizedException("Refresh token inv?lido o expirado");
         }
+        // Defense in depth: ademas del JWT, validar que el refresh este persistido y NO revocado.
+        if (!refreshTokenService.isValid(refreshToken)) {
+            log.warn("REFRESH_TOKEN_REVOKED_OR_UNKNOWN userId={} email={}", userId, LoggingUtils.maskEmail(email));
+            throw new UnauthorizedException("Refresh token revocado o invalido");
+        }
         User user = userOpt.get();
         String newToken = tokenProvider.generateToken(user.getId(), user.getEmail(), user.isSuperAdmin());
         String newRefreshToken = tokenProvider.generateRefreshToken(user.getId(), user.getEmail());
+        // Rotation: revoca el viejo, persiste el nuevo. Si el atacante usa el viejo despues, falla.
+        refreshTokenService.rotate(user.getId(), refreshToken, newRefreshToken);
         return AuthResponseDTO.builder().token(newToken).refreshToken(newRefreshToken).userId(user.getId()).email(user.getEmail()).name(user.getName()).emailVerified(user.isEmailVerified()).superAdmin(user.isSuperAdmin()).build();
+    }
+
+    /** Logout puntual: revoca el refresh token enviado. */
+    @Override
+    @Transactional
+    public void logout(String refreshToken) {
+        if (refreshToken == null || refreshToken.isBlank()) return;
+        refreshTokenService.revoke(refreshToken);
+    }
+
+    /** Logout-all: revoca todos los refresh tokens del usuario. */
+    @Override
+    @Transactional
+    public int logoutAll(Long userId) {
+        if (userId == null) return 0;
+        return refreshTokenService.revokeAllForUser(userId);
     }
 
     @Override
@@ -227,7 +255,8 @@ public class AuthServiceImpl implements AuthService {
         userService.updatePassword(resetToken.getUserId(), request.getNewPassword());
         resetToken.setUsedAt(Instant.now());
         passwordResetTokenRepository.save(resetToken);
-        log.info("RESET_PASSWORD: contrase?a actualizada para userId={}", resetToken.getUserId());
+        int revoked = refreshTokenService.revokeAllForUser(resetToken.getUserId());
+        log.info("RESET_PASSWORD: contrasena actualizada para userId={} refreshTokensRevoked={}", resetToken.getUserId(), revoked);
     }
 
     @Override
@@ -240,6 +269,13 @@ public class AuthServiceImpl implements AuthService {
             throw new UnauthorizedException("La contrase?a actual es incorrecta");
         }
         userService.updatePassword(userId, request.getNewPassword());
-        log.info("CHANGE_PASSWORD_SUCCESS userId={}", userId);
+        // Best practice: invalidar TODAS las sesiones tras cambiar password.
+        int revoked = refreshTokenService.revokeAllForUser(userId);
+        log.info("CHANGE_PASSWORD_SUCCESS userId={} refreshTokensRevoked={}", userId, revoked);
     }
+
+    /**
+     * Tambien revocamos refresh tokens cuando el usuario hace reset-password
+     * (ya autenticado o no — el flujo de reset implica que algo fallo).
+     */
 }

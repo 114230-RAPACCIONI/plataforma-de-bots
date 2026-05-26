@@ -42,5 +42,10 @@ public class Message {
     @Column(name = "metadata", length = 1000)
     private String metadata;
 
-    public enum MessageRole { USER, ASSISTANT, SYSTEM }
+    /**
+     * BLOQUE 8 - se agrega AGENT para mensajes enviados por un operador humano
+     * desde el Inbox del frontend (replies manuales). Distingue de ASSISTANT
+     * (respuesta automatica del bot/IA) en analytics y en webhooks.
+     */
+    public enum MessageRole { USER, ASSISTANT, SYSTEM, AGENT }
 }

@@ -49,7 +49,10 @@ public class PlatformEventConsumer {
                 log.trace("Evento no mapeado a webhook: {}", envelope.eventType());
                 return;
             }
-            Map<String, Object> payload = envelope.payload() != null ? envelope.payload() : Map.of();
+            Map<String, Object> payload = envelope.payload() != null ? new java.util.HashMap<>(envelope.payload()) : new java.util.HashMap<>();
+            if (envelope.eventId() != null && !envelope.eventId().isBlank()) {
+                payload.put("_eventId", envelope.eventId());
+            }
             deliveryService.dispatchEvent(userId, webhookEventType, payload);
             log.debug("Webhook dispatch desde evento: {} userId={}", envelope.eventType(), userId);
         } catch (Exception e) {
@@ -66,6 +69,7 @@ public class PlatformEventConsumer {
             case "message.responded" -> WebhookEventType.message_processed;
             case "subscription.updated" -> WebhookEventType.plan_upgraded;
             case "limit.reached" -> WebhookEventType.limit_reached;
+            case "bot.published" -> WebhookEventType.bot_published;
             default -> null;
         };
     }

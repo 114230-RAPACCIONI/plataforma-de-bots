@@ -11,7 +11,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(classes = ApiGatewayApplication.class, properties = {
         "app.rate-limit.use-redis=false",
-        "app.internal-key=test"
+        "app.internal-key=test",
+        "app.jwt.secret=testJwtSecretWithEnoughEntropyToBeValidForHs256ButOnlyForUnitTests"
 })
 @DisplayName("WebClientConfig")
 class WebClientConfigTest {

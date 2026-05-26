@@ -24,9 +24,11 @@ public class JwtValidator {
         if (bearerToken == null || bearerToken.isBlank()) return null;
         String token = bearerToken.startsWith("Bearer ") ? bearerToken.substring(7).trim() : bearerToken.trim();
         if (token.isEmpty()) return null;
+        SecretKey key = getSigningKey();
+        if (key == null) return null;
         try {
             Claims claims = Jwts.parser()
-                    .verifyWith(getSigningKey())
+                    .verifyWith(key)
                     .build()
                     .parseSignedClaims(token)
                     .getPayload();
@@ -43,8 +45,10 @@ public class JwtValidator {
     public boolean isValidAccessToken(String bearerToken) {
         if (bearerToken == null || bearerToken.isBlank()) return false;
         String token = bearerToken.startsWith("Bearer ") ? bearerToken.substring(7).trim() : bearerToken.trim();
+        SecretKey key = getSigningKey();
+        if (key == null) return false;
         try {
-            Claims claims = Jwts.parser().verifyWith(getSigningKey()).build().parseSignedClaims(token).getPayload();
+            Claims claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
             String type = claims.get("type", String.class);
             boolean access = type == null || "access".equals(type);
             return access && !claims.getExpiration().before(new java.util.Date());
@@ -53,9 +57,9 @@ public class JwtValidator {
         }
     }
 
+    /** Devuelve la clave o null si JWT_SECRET no esta configurado (fail-secure). */
     private SecretKey getSigningKey() {
-        byte[] keyBytes = (secret != null && !secret.isBlank() ? secret : "mySecretKeyForJWTTokenGenerationThatShouldBeAtLeast256BitsLong")
-                .getBytes(StandardCharsets.UTF_8);
-        return Keys.hmacShaKeyFor(keyBytes);
+        if (secret == null || secret.isBlank()) return null;
+        return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 }

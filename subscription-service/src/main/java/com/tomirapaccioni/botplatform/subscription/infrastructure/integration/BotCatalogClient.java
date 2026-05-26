@@ -1,5 +1,7 @@
 package com.tomirapaccioni.botplatform.subscription.infrastructure.integration;
 
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -23,7 +25,10 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class BotCatalogClient {
 
+    private static final String CIRCUIT_BREAKER_NAME = "botCatalog";
+
     private final RestTemplate restTemplate;
+    private final CircuitBreakerRegistry circuitBreakerRegistry;
 
     @Value("${app.bot-catalog.url:}")
     private String botCatalogUrl;
@@ -46,24 +51,28 @@ public class BotCatalogClient {
         if (userId == null || botCatalogUrl == null || botCatalogUrl.isBlank()) {
             return List.of();
         }
+        CircuitBreaker cb = circuitBreakerRegistry.circuitBreaker(CIRCUIT_BREAKER_NAME);
         try {
-            String url = botCatalogUrl.trim().replaceAll("/$", "") + "/api/internal/bots/by-user/" + userId;
-            HttpHeaders headers = new HttpHeaders();
-            if (internalKey != null && !internalKey.isBlank()) {
-                headers.set("X-Internal-Key", internalKey);
-            }
-            ResponseEntity<List<Map<String, Object>>> resp = restTemplate.exchange(
-                    url,
-                    HttpMethod.GET,
-                    new HttpEntity<>(headers),
-                    new ParameterizedTypeReference<>() {}
-            );
-            if (resp.getStatusCode().is2xxSuccessful() && resp.getBody() != null) {
-                return resp.getBody();
-            }
+            return cb.executeSupplier(() -> {
+                String url = botCatalogUrl.trim().replaceAll("/$", "") + "/api/internal/bots/by-user/" + userId;
+                HttpHeaders headers = new HttpHeaders();
+                if (internalKey != null && !internalKey.isBlank()) {
+                    headers.set("X-Internal-Key", internalKey);
+                }
+                ResponseEntity<List<Map<String, Object>>> resp = restTemplate.exchange(
+                        url,
+                        HttpMethod.GET,
+                        new HttpEntity<>(headers),
+                        new ParameterizedTypeReference<>() {}
+                );
+                if (resp.getStatusCode().is2xxSuccessful() && resp.getBody() != null) {
+                    return resp.getBody();
+                }
+                return List.<Map<String, Object>>of();
+            });
         } catch (Exception e) {
-            log.debug("Error obteniendo bots del usuario {} desde bot-catalog: {}", userId, e.getMessage());
+            log.debug("Error obteniendo bots del usuario {} desde bot-catalog (or circuit open): {}", userId, e.getMessage());
+            return List.of();
         }
-        return List.of();
     }
 }

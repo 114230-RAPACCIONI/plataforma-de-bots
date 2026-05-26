@@ -9,7 +9,8 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 
 @SpringBootTest(properties = {
         "app.rate-limit.use-redis=false",
-        "app.internal-key=test-internal"
+        "app.internal-key=test-internal",
+        "app.jwt.secret=testJwtSecretWithEnoughEntropyToBeValidForHs256ButOnlyForUnitTests"
 })
 @AutoConfigureWebTestClient
 @DisplayName("API Gateway integración")
